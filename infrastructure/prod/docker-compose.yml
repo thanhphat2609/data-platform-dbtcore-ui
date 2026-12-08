@@ -21,6 +21,7 @@ services:
     restart: unless-stopped
     environment:
       DBTUI_API_TOKENS: ${DBTUI_API_TOKENS:?set DBTUI_API_TOKENS in .env}
+      DBTUI_DATABASE_URL: postgresql://dbtui:${POSTGRES_PASSWORD}@postgres:5432/dbtui
       DBTUI_WORKSPACE_DIR: /var/lib/dbtui/workspaces
       DBTUI_DBT_IMAGE: ${DBTUI_DBT_IMAGE:?pin a dbt image tag in .env}
     volumes:

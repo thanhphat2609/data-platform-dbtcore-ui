@@ -8,8 +8,8 @@ Status: accepted (2026-12-08)
 |---|---|---|
 | Backend | Python, FastAPI | dbt is Python; artifacts (`manifest.json`, `run_results.json`) are easy to parse |
 | Frontend | React + TypeScript + **Vite** | Next.js was the first idea; see below |
-| Database | PostgreSQL | SQLite acceptable for throwaway local runs |
-| Scheduling | APScheduler with Postgres-backed state | No Redis or Celery for a small team |
+| Database | PostgreSQL in prod, SQLite in non-prod | See [ADR 0004](0004-sqlite-non-prod-postgres-prod.md) |
+| Scheduling | APScheduler with database-backed state | No Redis or Celery for a small team |
 | Live logs | Server-Sent Events | One-way, simple, proxies well |
 | Git | GitHub App | Webhooks for PR/merge runs |
 | Reverse proxy | Caddy | Automatic HTTPS |

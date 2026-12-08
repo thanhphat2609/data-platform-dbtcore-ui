@@ -11,6 +11,6 @@
     "5173": { "label": "web (Vite)", "onAutoForward": "openBrowser" },
     "8000": { "label": "api (FastAPI)" }
   },
-  "containerEnv": { "DBTUI_API_TOKENS": "dev-token" },
+  "containerEnv": { "DBTUI_API_TOKENS": "dev-token", "DBTUI_DATABASE_URL": "sqlite:///./data/dbtui.db" },
   "customizations": { "vscode": { "extensions": ["ms-python.python", "charliermarsh.ruff", "dbaeumer.vscode-eslint"] } }
 }

@@ -10,7 +10,7 @@ from .runner.docker import DockerRunner
 
 app = FastAPI(title="data-platform-dbtcore-ui API", version="0.1.0")
 
-# Replaced by a real store (Postgres) in the first milestone; kept in memory for the skeleton.
+# Replaced by a real store (database) in the first milestone; kept in memory for the skeleton.
 _runs: dict[str, RunStatus] = {}
 
 

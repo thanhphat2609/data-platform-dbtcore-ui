@@ -1,0 +1,30 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv && uv pip install -r pyproject.toml pytest pytest-asyncio httpx
+      - run: .venv/bin/python -m pytest -q
+  web:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/web } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+  infra:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f infrastructure/non-prod/docker-compose.yml config -q
+      - run: >
+          DOMAIN=x API_IMAGE=a WEB_IMAGE=b DBTUI_API_TOKENS=t DBTUI_DBT_IMAGE=d POSTGRES_PASSWORD=p
+          docker compose -f infrastructure/prod/docker-compose.yml config -q

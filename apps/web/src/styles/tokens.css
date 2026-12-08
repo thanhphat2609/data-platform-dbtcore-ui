@@ -1,0 +1,68 @@
+/* Design tokens for data-platform-dbtcore-ui.
+ * Light values: generated with ui-ux-pro-max-skill (see docs/design/design-system.md).
+ * Dark values + run-status colors: ours. Edit here, not in components. */
+:root {
+  --color-primary: #1E40AF;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #3B82F6;
+  --color-on-secondary: #000000;
+  --color-accent: #D97706;
+  --color-on-accent: #000000;
+  --color-background: #F8FAFC;
+  --color-foreground: #0F172A; /* ours: generated #1E3A8A is too blue for body text */
+  --color-card: #FFFFFF;
+  --color-card-foreground: #0F172A;
+  --color-muted: #E9EEF6;
+  --color-muted-foreground: #475569;
+  --color-border: #DBEAFE;
+  --color-destructive: #DC2626;
+  --color-on-destructive: #FFFFFF;
+  --color-ring: #1E40AF;
+  --font-heading: "Fira Code", monospace;
+  --font-body: "Fira Sans", sans-serif;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --space-2xl: 48px;
+  --space-3xl: 64px;
+}
+
+/* === COMPONENTS === */
+:root {
+
+}
+
+/* Run status (used for badges: always paired with an icon + text, never color alone) */
+:root {
+  --status-success: #15803D;
+  --status-failed: #DC2626;
+  --status-running: #1E40AF;
+  --status-queued: #475569;
+  --status-cancelled: #B45309;
+}
+
+/* Dark mode: default when the OS asks for it; data tools are used for long sessions. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-primary: #60A5FA;
+    --color-on-primary: #0B1220;
+    --color-secondary: #3B82F6;
+    --color-accent: #F59E0B;
+    --color-on-accent: #0B1220;
+    --color-background: #0B1220;
+    --color-foreground: #E2E8F0;
+    --color-card: #111A2E;
+    --color-card-foreground: #E2E8F0;
+    --color-muted: #18233B;
+    --color-muted-foreground: #94A3B8;
+    --color-border: #22304D;
+    --color-ring: #60A5FA;
+    --status-success: #4ADE80;
+    --status-failed: #F87171;
+    --status-running: #60A5FA;
+    --status-queued: #94A3B8;
+    --status-cancelled: #FBBF24;
+  }
+}

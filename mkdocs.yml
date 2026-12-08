@@ -1,0 +1,33 @@
+site_name: data-platform-dbtcore-ui
+site_description: Self-hosted web UI and API for dbt Core
+repo_url: https://github.com/thanhphat2609/data-platform-dbtcore-ui
+edit_uri: edit/main/docs/
+copyright: >-
+  Not affiliated with, endorsed by, or sponsored by dbt Labs, Inc.
+  dbt and dbt Core are trademarks of dbt Labs, Inc.
+docs_dir: docs
+theme:
+  name: material
+  features: [navigation.tabs, navigation.sections, navigation.indexes, search.highlight, content.code.copy]
+markdown_extensions: [admonition, tables, toc: {permalink: true}, pymdownx.superfences]
+nav:
+  - Home: index.md
+  - Getting started:
+      - Develop in Codespaces: getting-started/codespaces.md
+  - Architecture:
+      - Overview: architecture/overview.md
+      - The Runner: architecture/runner.md
+      - Codemap: architecture/codemap.md
+  - Infrastructure:
+      - Overview: infrastructure/overview.md
+      - Non-prod (Codespaces): infrastructure/non-prod.md
+      - Prod (VM): infrastructure/prod-vm.md
+  - Design:
+      - Design system: design/design-system.md
+  - Decisions:
+      - adr/README.md
+      - "0001 Fork or build": adr/0001-build-own-inspired-by-dbt-ui.md
+      - "0002 Stack": adr/0002-stack.md
+      - "0003 Docker runner": adr/0003-docker-runner-on-vm.md
+  - Research: research/reference-projects.md
+  - Roadmap: roadmap.md

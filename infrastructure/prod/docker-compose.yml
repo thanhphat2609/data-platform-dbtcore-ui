@@ -1,0 +1,50 @@
+# Production stack for a single VM. Run from infrastructure/prod with a filled-in .env:
+#   docker compose --env-file .env up -d
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?set DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api, web]
+
+  web:
+    image: ${WEB_IMAGE:?set WEB_IMAGE in .env}
+    restart: unless-stopped
+
+  api:
+    image: ${API_IMAGE:?set API_IMAGE in .env}
+    restart: unless-stopped
+    environment:
+      DBTUI_API_TOKENS: ${DBTUI_API_TOKENS:?set DBTUI_API_TOKENS in .env}
+      DBTUI_WORKSPACE_DIR: /var/lib/dbtui/workspaces
+      DBTUI_DBT_IMAGE: ${DBTUI_DBT_IMAGE:?pin a dbt image tag in .env}
+    volumes:
+      # The API starts one container per dbt run through the host Docker daemon.
+      # Mounting the socket gives the API root-equivalent power on the VM: keep the API
+      # private behind Caddy, and see docs/infrastructure/prod-vm.md for the trade-off.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/dbtui/workspaces:/var/lib/dbtui/workspaces
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: dbtui
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: dbtui
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbtui"]
+      interval: 10s
+      retries: 10
+
+volumes:
+  caddy_data:
+  pgdata:

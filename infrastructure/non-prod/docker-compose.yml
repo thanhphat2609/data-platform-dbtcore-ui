@@ -1,0 +1,28 @@
+# Non-prod services for Codespaces / local dev.
+# The API and web app run natively (hot reload); only backing services live here.
+# Start: docker compose -f infrastructure/non-prod/docker-compose.yml up -d
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: dbtui
+      POSTGRES_PASSWORD: dbtui-dev   # dev only, never reused in prod
+      POSTGRES_DB: dbtui
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbtui"]
+      interval: 5s
+      retries: 10
+
+  # A tiny warehouse for the sample dbt project, so runs work without cloud credentials.
+  warehouse:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: warehouse
+      POSTGRES_PASSWORD: warehouse-dev
+      POSTGRES_DB: analytics
+    ports: ["5433:5432"]
+
+volumes:
+  pgdata:

@@ -38,5 +38,6 @@ nav:
       - "0002 Stack": adr/0002-stack.md
       - "0003 Docker runner": adr/0003-docker-runner-on-vm.md
       - "0004 SQLite vs Postgres": adr/0004-sqlite-non-prod-postgres-prod.md
+      - "0005 Connections and environments": adr/0005-connections-environments-generated-profiles.md
   - Research: research/reference-projects.md
   - Roadmap: roadmap.md

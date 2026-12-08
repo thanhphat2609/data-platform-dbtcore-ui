@@ -8,6 +8,11 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
+    "sqlalchemy>=2.0.30",
+    "alembic>=1.13",
+    "psycopg[binary]>=3.2",
+    "cryptography>=43",
+    "pyyaml>=6.0",
 ]
 
 [dependency-groups]
@@ -20,3 +25,4 @@ package = false
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+markers = ["docker: needs a Docker daemon and DBTUI_TEST_DBT_IMAGE (skipped otherwise)"]

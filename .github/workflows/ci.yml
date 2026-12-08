@@ -2,29 +2,83 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   api:
+    # Unit and API tests on both databases (ADR 0004: SQLite non-prod, PostgreSQL prod).
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/api } }
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: dbtui, POSTGRES_PASSWORD: dbtui-ci, POSTGRES_DB: dbtui }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U dbtui" --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv venv && uv pip install -r pyproject.toml pytest pytest-asyncio httpx
-      - run: .venv/bin/python -m pytest -q
+      - name: Tests on SQLite
+        run: .venv/bin/python -m pytest -q
+      - name: Tests on PostgreSQL
+        run: .venv/bin/python -m pytest -q
+        env: { DBTUI_TEST_DATABASE_URL: "postgresql://dbtui:dbtui-ci@127.0.0.1:5432/dbtui" }
+
+  e2e:
+    # A real dbt build in a Docker container (the official image) against a real Postgres.
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/api } }
+    services:
+      warehouse:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: warehouse, POSTGRES_PASSWORD: warehouse-dev, POSTGRES_DB: analytics }
+        ports: ["5433:5432"]
+        options: --health-cmd "pg_isready -U warehouse" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv venv && uv pip install -r pyproject.toml pytest pytest-asyncio httpx
+      - run: docker pull ghcr.io/dbt-labs/dbt-postgres:1.9.latest
+      - run: .venv/bin/python -m pytest -q -m docker -rs
+        env:
+          DBTUI_TEST_DBT_IMAGE: ghcr.io/dbt-labs/dbt-postgres:1.9.latest
+          DBTUI_TEST_WAREHOUSE_PORT: "5433"
+
   web:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/web } }
+    env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: npm install --no-audit --no-fund
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - run: npm ci --no-audit --no-fund
       - run: npm run build
+
   infra:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: docker compose -f infrastructure/non-prod/docker-compose.yml config -q
       - run: >
-          DOMAIN=x API_IMAGE=a WEB_IMAGE=b DBTUI_API_TOKENS=t DBTUI_DBT_IMAGE=d POSTGRES_PASSWORD=p
+          DOMAIN=x API_IMAGE=a WEB_IMAGE=b DBTUI_API_TOKENS=t DBTUI_SECRET_KEY=k POSTGRES_PASSWORD=p
           docker compose -f infrastructure/prod/docker-compose.yml config -q
+      - name: Build images
+        run: |
+          docker build -t dbtui-api:ci apps/api
+          docker build -t dbtui-web:ci apps/web
+      - name: Smoke-test images
+        run: |
+          docker run -d --name api -p 8000:8000 -e DBTUI_API_TOKENS=t dbtui-api:ci
+          docker run -d --name web -p 8080:80 dbtui-web:ci
+          for i in $(seq 1 30); do curl -fs localhost:8000/api/v1/health && break; sleep 1; done
+          curl -fs localhost:8000/api/v1/health
+          curl -fs localhost:8080/runs/x | grep -q '<div id="root">'
+          docker exec api git --version

@@ -3,10 +3,14 @@
 Self-hosted UI and API for dbt Core. FastAPI backend (`apps/api`), React + Vite frontend (`apps/web`), SQLite (non-prod) / PostgreSQL (prod), one Docker container per dbt run.
 
 - Read `docs/architecture/codemap.md` before working in an unfamiliar area, and keep it updated when you add or move files.
-- Execution of dbt goes only through the `Runner` protocol (`apps/api/app/runner/base.py`). Do not call Docker from routes.
+- Execution of dbt goes only through the `Runner` protocol (`apps/api/app/runner/base.py`), called only by `RunManager` (`app/runs/manager.py`). Do not call Docker from routes.
+- Connections store secrets encrypted (`DBTUI_SECRET_KEY`); the API never returns them. Runs get a generated `profiles.yml` whose secrets are `env_var()` references. See ADR 0005.
+- Endpoints that start background work (`POST /runs`) must be `async def`; do blocking DB work there with `asyncio.to_thread`.
 - UI colors, spacing and fonts come from `apps/web/src/styles/tokens.css`. No hard-coded hex values in components. Status uses icon + text + color.
-- Never put secrets in argv, logs or committed files. Warehouse credentials are passed to run containers by name (`-e NAME`).
-- Commands: `make api`, `make web`, `make test`, `make up`, `make screenshots` (refresh `docs/images`).
+- Never put secrets in argv, logs or committed files. Warehouse credentials are passed to run containers by name (`-e NAME`). Reject Jinja in user-supplied profile fields.
+- Commands: `make api`, `make web`, `make test`, `make up`, `make screenshots` (refresh `docs/images`; needs the API running with sample data).
+- Tests: `make test` (SQLite). Also on Postgres with `DBTUI_TEST_DATABASE_URL`, and a real dbt run with `pytest -m docker` (see `tests/test_docker_e2e.py`).
+- **Every change keeps the pictures current:** if it changes the UI, run `make screenshots` and commit `docs/images`; if it changes components, data flow or infrastructure, update the Mermaid diagram in `README.md` and `docs/architecture/overview.md` (they are the same diagram). Also update `README.md` "Where things stand" and the codemap.
 - Keep SQL portable between SQLite and Postgres (no JSONB, `SKIP LOCKED`, advisory locks). See ADR 0004.
 - Non-prod = Codespaces (`.devcontainer`, `infrastructure/non-prod`). Prod = one VM (`infrastructure/prod`).
 - Do not copy code from reference projects (see `docs/research/reference-projects.md`) without keeping their license notice.

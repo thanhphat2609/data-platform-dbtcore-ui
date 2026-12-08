@@ -1,0 +1,13 @@
+name: jaffle_mini
+version: "1.0.0"
+profile: jaffle_mini  # profiles.yml is generated per run from the environment's connection
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+
+models:
+  jaffle_mini:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

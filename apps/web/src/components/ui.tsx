@@ -1,0 +1,50 @@
+import { AlertCircle } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+
+export function ErrorBanner({ error }: { error: unknown }) {
+  if (!error) return null;
+  return (
+    <div className="banner banner--error" role="alert">
+      <AlertCircle size={16} aria-hidden="true" />
+      {error instanceof Error ? error.message : String(error)}
+    </div>
+  );
+}
+
+export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <header className="toolbar">
+      <h1>{title}</h1>
+      <div className="toolbar__actions">{children}</div>
+    </header>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="empty">{children}</div>;
+}
+
+/** Load data; reload() refetches. With intervalMs, refetches while `poll` is true. */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], intervalMs = 0, poll = false) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const reload = useCallback(() => load().then((d) => { setData(d); setError(null); }, setError), deps);
+  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    if (!intervalMs || !poll) return;
+    const t = setInterval(() => void reload(), intervalMs);
+    return () => clearInterval(t);
+  }, [intervalMs, poll, reload]);
+  return { data, error, reload };
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <label className="field">
+      <span className="field__label">{label}</span>
+      {children}
+      {hint && <span className="field__hint">{hint}</span>}
+    </label>
+  );
+}

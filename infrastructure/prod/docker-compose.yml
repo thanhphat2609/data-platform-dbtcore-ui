@@ -21,15 +21,19 @@ services:
     restart: unless-stopped
     environment:
       DBTUI_API_TOKENS: ${DBTUI_API_TOKENS:?set DBTUI_API_TOKENS in .env}
+      DBTUI_SECRET_KEY: ${DBTUI_SECRET_KEY:?set DBTUI_SECRET_KEY in .env}
       DBTUI_DATABASE_URL: postgresql://dbtui:${POSTGRES_PASSWORD}@postgres:5432/dbtui
+      DBTUI_DATA_DIR: /var/lib/dbtui/data
+      # Same path inside and outside the container: run containers mount checkouts by host path.
       DBTUI_WORKSPACE_DIR: /var/lib/dbtui/workspaces
-      DBTUI_DBT_IMAGE: ${DBTUI_DBT_IMAGE:?pin a dbt image tag in .env}
+      DBTUI_DBT_IMAGES: ${DBTUI_DBT_IMAGES:-}
+      DBTUI_MAX_CONCURRENT_RUNS: ${DBTUI_MAX_CONCURRENT_RUNS:-2}
     volumes:
       # The API starts one container per dbt run through the host Docker daemon.
       # Mounting the socket gives the API root-equivalent power on the VM: keep the API
       # private behind Caddy, and see docs/infrastructure/prod-vm.md for the trade-off.
       - /var/run/docker.sock:/var/run/docker.sock
-      - /var/lib/dbtui/workspaces:/var/lib/dbtui/workspaces
+      - /var/lib/dbtui:/var/lib/dbtui
     depends_on:
       postgres: { condition: service_healthy }
 

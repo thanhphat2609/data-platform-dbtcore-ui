@@ -43,6 +43,19 @@
   --status-cancelled: #B45309;
 }
 
+/* Log console: dark in both themes, like a terminal. ANSI colors are dbt's output colors. */
+:root {
+  --log-background: #0B1220;
+  --log-foreground: #E2E8F0;
+  --log-platform: #93C5FD;
+  --ansi-red: #F87171;
+  --ansi-green: #4ADE80;
+  --ansi-yellow: #FBBF24;
+  --ansi-blue: #60A5FA;
+  --ansi-cyan: #22D3EE;
+  --ansi-dim: #94A3B8;
+}
+
 /* Dark mode: default when the OS asks for it; data tools are used for long sessions. */
 @media (prefers-color-scheme: dark) {
   :root {
@@ -64,5 +77,8 @@
     --status-running: #60A5FA;
     --status-queued: #94A3B8;
     --status-cancelled: #FBBF24;
+    --log-background: #060B16;
+    --color-destructive: #F87171;
+    --color-on-destructive: #0B1220;
   }
 }

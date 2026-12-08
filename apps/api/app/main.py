@@ -1,47 +1,46 @@
-import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
-from pydantic import BaseModel
 
+from .api import connections, projects, runs
 from .auth import require_token
-from .config import settings
-from .runner.base import RunSpec, Runner, RunStatus
-from .runner.docker import DockerRunner
-
-app = FastAPI(title="data-platform-dbtcore-ui API", version="0.1.0")
-
-# Replaced by a real store (database) in the first milestone; kept in memory for the skeleton.
-_runs: dict[str, RunStatus] = {}
+from .config import Settings, settings as default_settings
+from .db.session import make_engine, migrate, session_factory
+from .runner.base import Runner
+from .runner.docker import DockerOptions, DockerRunner
+from .runs.manager import RunManager
 
 
-def get_runner() -> Runner:
-    return DockerRunner(settings.dbt_image)
+def create_app(settings: Settings | None = None, runner: Runner | None = None) -> FastAPI:
+    st = settings or default_settings
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):  # noqa: ANN202
+        for path in (st.data_path, st.logs_path, st.artifacts_path, st.workspace_path):
+            path.mkdir(parents=True, exist_ok=True)
+        migrate(st.sqlalchemy_url)
+        engine = make_engine(st.sqlalchemy_url)
+        app.state.settings = st
+        app.state.sessions = session_factory(engine)
+        # One runner per process: it tracks the runs it started.
+        run_with = runner or DockerRunner(DockerOptions(cpus=st.run_cpus, memory=st.run_memory, network=st.run_network))
+        app.state.manager = RunManager(st, run_with, app.state.sessions)
+        app.state.manager.recover_interrupted()
+        try:
+            yield
+        finally:
+            await app.state.manager.shutdown()
+            engine.dispose()
+
+    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.2.0", lifespan=lifespan)
+
+    @app.get("/api/v1/health", tags=["health"])
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    for module in (connections, projects, runs):
+        app.include_router(module.router, dependencies=[Depends(require_token)])
+    return app
 
 
-class TriggerRequest(BaseModel):
-    project: str  # directory name under the workspace dir
-    command: list[str] = ["build"]
-
-
-class RunOut(BaseModel):
-    run_id: str
-    status: RunStatus
-
-
-@app.get("/api/v1/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
-
-
-@app.post("/api/v1/runs", response_model=RunOut, status_code=202, dependencies=[Depends(require_token)])
-async def trigger_run(body: TriggerRequest, runner: Runner = Depends(get_runner)) -> RunOut:
-    run_id = uuid.uuid4().hex[:12]
-    spec = RunSpec(run_id=run_id, project_dir=f"{settings.workspace_dir}/{body.project}", command=body.command)
-    await runner.start(spec)
-    _runs[run_id] = RunStatus.RUNNING
-    return RunOut(run_id=run_id, status=RunStatus.RUNNING)
-
-
-@app.get("/api/v1/runs/{run_id}", response_model=RunOut, dependencies=[Depends(require_token)])
-def get_run(run_id: str) -> RunOut:
-    return RunOut(run_id=run_id, status=_runs.get(run_id, RunStatus.QUEUED))
+app = create_app()

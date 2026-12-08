@@ -1,0 +1,120 @@
+import asyncio
+import os
+import subprocess
+import time
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+
+from app.config import Settings
+from app.main import create_app
+from app.runner.base import RunResult, RunSpec
+
+TOKEN = "test-token"
+AUTH = {"Authorization": f"Bearer {TOKEN}"}
+
+
+class FakeRunner:
+    """Stands in for Docker: records specs and plays back output."""
+
+    def __init__(self) -> None:
+        self.specs: list[RunSpec] = []
+        self.lines = ["Running with dbt=1.9.0", "Completed successfully"]
+        self.exit_code = 0
+        self.block = False  # if True, the run waits until cancelled
+        self.ignore_cancel = False  # if True, a cancelled run still exits with exit_code
+        self.seen_profiles: list[str] = []
+        self._cancelled: dict[str, asyncio.Event] = {}
+
+    async def start(self, spec: RunSpec) -> None:
+        self.specs.append(spec)
+        self._cancelled[spec.run_id] = asyncio.Event()
+        self.seen_profiles.append((Path(spec.profiles_dir) / "profiles.yml").read_text())
+
+    async def logs(self, run_id: str) -> AsyncIterator[str]:
+        for line in self.lines:
+            yield line
+        if self.block:
+            await self._cancelled[run_id].wait()
+
+    async def wait(self, run_id: str) -> RunResult:
+        killed = self._cancelled[run_id].is_set() and not self.ignore_cancel
+        return RunResult(exit_code=143 if killed else self.exit_code)
+
+    async def cancel(self, run_id: str) -> None:
+        if run_id in self._cancelled:
+            self._cancelled[run_id].set()
+
+
+def make_repo(root: Path, subdir: str = "analytics", profile: str = "shop") -> Path:
+    """A local git repo with a dbt project in `subdir` on branch main."""
+    repo = root / "repo"
+    proj = repo / subdir if subdir else repo
+    proj.mkdir(parents=True)
+    (proj / "dbt_project.yml").write_text(f"name: shop\nversion: '1.0'\nprofile: {profile}\n")
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    for args in (["init", "-q", "-b", "main"], ["add", "."], ["commit", "-q", "-m", "init"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, env=env)
+    return repo
+
+
+TABLES = ("runs", "environments", "projects", "connections")
+
+
+@pytest.fixture
+def settings(tmp_path: Path) -> Settings:
+    return Settings(
+        api_tokens=TOKEN,
+        data_dir=str(tmp_path / "data"),
+        database_url=os.environ.get("DBTUI_TEST_DATABASE_URL", ""),
+        allow_local_repos=True,
+        secret_key=Fernet.generate_key().decode(),
+        _env_file=None,
+    )
+
+
+@pytest.fixture
+def runner() -> FakeRunner:
+    return FakeRunner()
+
+
+@pytest.fixture
+def client(settings: Settings, runner: FakeRunner):
+    app = create_app(settings, runner)
+    with TestClient(app) as c:
+        yield c
+    if settings.database_url:  # shared Postgres: leave it empty for the next test
+        engine = create_engine(settings.sqlalchemy_url)
+        with engine.begin() as conn:
+            for table in TABLES:
+                conn.execute(text(f"DELETE FROM {table}"))
+        engine.dispose()
+
+
+def wait_finished(client: TestClient, run_id: str, timeout: float = 15) -> dict:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        run = client.get(f"/api/v1/runs/{run_id}", headers=AUTH).json()
+        if run["status"] in ("success", "failed", "cancelled"):
+            return run
+        time.sleep(0.05)
+    raise AssertionError(f"run {run_id} did not finish: {run}")
+
+
+def setup_env(client: TestClient, git_url: str, subdir: str = "analytics", branch: str = "main") -> dict:
+    conn = client.post("/api/v1/connections", headers=AUTH, json={
+        "name": "warehouse", "adapter": "postgres",
+        "values": {"host": "db.internal", "user": "dbt", "password": "s3cret-pw", "dbname": "analytics"},
+    })
+    assert conn.status_code == 201, conn.text
+    proj = client.post("/api/v1/projects", headers=AUTH, json={"name": "shop", "git_url": git_url, "subdir": subdir})
+    assert proj.status_code == 201, proj.text
+    env = client.post(f"/api/v1/projects/{proj.json()['id']}/environments", headers=AUTH, json={
+        "name": "qa", "git_branch": branch, "connection_id": conn.json()["id"], "target_schema": "analytics_qa",
+    })
+    assert env.status_code == 201, env.text
+    return {"connection": conn.json(), "project": proj.json(), "environment": env.json()}

@@ -2,7 +2,7 @@
 
 Self-hosted web UI and API for dbt Core: run and schedule jobs, trigger them via API, monitor runs and logs, explore lineage, and connect GitHub.
 
-**Status:** bootstrap. The API and web app are skeletons; see the [roadmap](roadmap.md).
+**Status:** milestone 1 done: connections, projects with environments, and dbt runs in Docker with live logs. Next: jobs and schedules; see the [roadmap](roadmap.md).
 
 | I want to… | Read |
 |---|---|

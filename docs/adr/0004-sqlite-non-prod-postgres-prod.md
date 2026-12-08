@@ -11,4 +11,4 @@ Status: accepted (2026-12-08)
 - Easier: no database container in Codespaces; reset by deleting a file.
 - Harder: the two databases can behave differently. Rules to keep them in step: use SQLAlchemy with portable types, run migrations (Alembic) on both, and avoid Postgres-only features (JSONB operators, `SKIP LOCKED` queues, advisory locks). The run queue lives in the API process, with state persisted in the database.
 - SQLite allows one writer at a time. Fine for a single developer; it is not a prod option.
-- Before milestone 2 (scheduling), add a CI job that runs the API tests against Postgres as well as SQLite so drift is caught early.
+- CI runs the API tests against both SQLite and PostgreSQL, so drift is caught early.

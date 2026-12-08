@@ -1,27 +1,84 @@
 """Settings, read from environment variables prefixed with ``DBTUI_``."""
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def _csv(value: str) -> list[str]:
+    return [v.strip() for v in value.split(",") if v.strip()]
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="DBTUI_", env_file=".env", extra="ignore")
 
-    # Comma-separated API tokens allowed to trigger runs. Empty = every request is rejected.
+    # Comma-separated API tokens. Empty = every authenticated request is rejected.
     api_tokens: str = ""
-    # Which Runner implementation executes dbt: "docker" (default).
-    runner: str = "docker"
-    # Image used for dbt runs; pin the dbt version in the tag.
-    dbt_image: str = "ghcr.io/dbt-labs/dbt-postgres:1.9.latest"
-    # Host directory that holds project checkouts (mounted read-write into run containers).
-    workspace_dir: str = "/var/lib/dbtui/workspaces"
-    # App database. SQLite in non-prod (a file, no service to run); Postgres in prod.
-    # Keep queries portable: no Postgres-only features (JSONB, SKIP LOCKED, ...).
-    database_url: str = "sqlite:///./data/dbtui.db"
+
+    # Where run logs, artifacts and (by default) the SQLite file and checkouts live.
+    data_dir: str = "./data"
+    # App database. Empty = SQLite file in data_dir (non-prod). Prod: postgresql://...
+    # Keep queries portable: no Postgres-only features (JSONB, SKIP LOCKED, ...). See ADR 0004.
+    database_url: str = ""
+    # Per-run checkouts, mounted into run containers. Empty = data_dir/workspaces.
+    # Must be the same path on the Docker host (prod mounts it at the same path).
+    workspace_dir: str = ""
+
+    # Override the dbt image per adapter, e.g. "postgres=registry/dbt-postgres:1.9.4".
+    # Defaults are in app/connections/adapters.py. An image's entrypoint must be `dbt`.
+    dbt_images: str = ""
+    # Fernet key that encrypts connection secrets at rest. Generate once:
+    #   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    # Losing it makes stored secrets unreadable; changing it requires re-entering them.
+    secret_key: str = ""
+    # Docker network for run containers, e.g. "host" in Codespaces. Empty = Docker default.
+    run_network: str = ""
+    # Names of environment variables passed through to run containers (by name, never by value
+    # in argv), e.g. warehouse passwords that profiles.yml reads with env_var().
+    run_env_passthrough: str = ""
+    run_cpus: str = "1"
+    run_memory: str = "2g"
+    run_timeout_seconds: int = 3600
     # Max runs executing at once; further runs wait in the queue.
     max_concurrent_runs: int = 2
+    # Allow projects whose git URL is a local path. Development only.
+    allow_local_repos: bool = False
 
     @property
     def token_set(self) -> set[str]:
-        return {t.strip() for t in self.api_tokens.split(",") if t.strip()}
+        return set(_csv(self.api_tokens))
+
+    @property
+    def data_path(self) -> Path:
+        return Path(self.data_dir).resolve()
+
+    @property
+    def workspace_path(self) -> Path:
+        return Path(self.workspace_dir).resolve() if self.workspace_dir else self.data_path / "workspaces"
+
+    @property
+    def logs_path(self) -> Path:
+        return self.data_path / "logs"
+
+    @property
+    def artifacts_path(self) -> Path:
+        return self.data_path / "artifacts"
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        url = self.database_url or f"sqlite:///{self.data_path / 'dbtui.db'}"
+        # Plain postgresql:// means psycopg 3 here (SQLAlchemy would default to psycopg2).
+        if url.startswith("postgresql://"):
+            url = "postgresql+psycopg://" + url[len("postgresql://"):]
+        return url
+
+    @property
+    def passthrough_names(self) -> list[str]:
+        return _csv(self.run_env_passthrough)
+
+    @property
+    def image_overrides(self) -> dict[str, str]:
+        pairs = (item.split("=", 1) for item in _csv(self.dbt_images) if "=" in item)
+        return {k.strip(): v.strip() for k, v in pairs}
 
 
 settings = Settings()

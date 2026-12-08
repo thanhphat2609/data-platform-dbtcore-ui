@@ -1,7 +1,7 @@
 # Develop in Codespaces
 
 1. On GitHub: **Code → Codespaces → Create codespace on main**.
-2. `.devcontainer/` builds a Python 3.13 + Node 22 container with Docker-in-Docker, then runs `infrastructure/non-prod/scripts/post-create.sh`, which installs dependencies and starts Postgres and a sample warehouse.
+2. `.devcontainer/` builds a Python 3.13 + Node 22 container with Docker-in-Docker, then runs `infrastructure/non-prod/scripts/post-create.sh`, which installs dependencies and starts the sample warehouse. The app database is a SQLite file, so there is no database service to run.
 3. In two terminals:
 
 ```bash

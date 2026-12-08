@@ -1,4 +1,5 @@
 .env
+apps/api/data/
 *.env.local
 __pycache__/
 .venv/

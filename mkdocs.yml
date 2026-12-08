@@ -9,7 +9,15 @@ docs_dir: docs
 theme:
   name: material
   features: [navigation.tabs, navigation.sections, navigation.indexes, search.highlight, content.code.copy]
-markdown_extensions: [admonition, tables, toc: {permalink: true}, pymdownx.superfences]
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
 nav:
   - Home: index.md
   - Getting started:
@@ -29,5 +37,6 @@ nav:
       - "0001 Fork or build": adr/0001-build-own-inspired-by-dbt-ui.md
       - "0002 Stack": adr/0002-stack.md
       - "0003 Docker runner": adr/0003-docker-runner-on-vm.md
+      - "0004 SQLite vs Postgres": adr/0004-sqlite-non-prod-postgres-prod.md
   - Research: research/reference-projects.md
   - Roadmap: roadmap.md

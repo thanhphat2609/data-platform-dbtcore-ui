@@ -11,7 +11,7 @@ Today there is one implementation, `DockerRunner` (`runner/docker.py`): `docker 
 
 Cancel retries `docker stop` until the container exists, because a cancel can arrive while `docker run` is still pulling the image.
 
-The `RunManager` (`runs/manager.py`) is the only caller. It owns the queue, the timeout, the log file and the final status.
+The `RunManager` (`runs/manager.py`) is the only caller. It owns the queue, the timeout, the log file and the final status. A run with several steps calls the runner once per step, in order, on the same checkout.
 
 ## Why an interface when we only have one runner
 

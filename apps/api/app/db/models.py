@@ -3,16 +3,39 @@
 Connection   warehouse credentials, created in the UI (secrets encrypted)
 Project      a git repository + the folder that holds dbt_project.yml
 Environment  a project's deploy target (e.g. qa, prod): branch + connection + schema
-Run          one dbt command executed in one environment
+Job          saved dbt steps for one environment, optionally on a cron schedule
+Run          one execution of dbt steps in one environment (from a job or ad hoc)
+ApiToken     an API token created in the UI (only its SHA-256 hash is stored)
 """
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, TypeDecorator, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 def utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+class UTCDateTime(TypeDecorator[datetime]):
+    """Timezone-aware UTC datetimes on every database.
+
+    PostgreSQL keeps the offset; SQLite does not, and would hand back naive values that
+    clients then read as local time. Store UTC, and always return aware UTC.
+    """
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: datetime | None, dialect) -> datetime | None:  # noqa: ANN001
+        if value is not None and value.tzinfo is not None:
+            value = value.astimezone(UTC)
+        return value
+
+    def process_result_value(self, value: datetime | None, dialect) -> datetime | None:  # noqa: ANN001
+        if value is None:
+            return None
+        return value.replace(tzinfo=UTC) if value.tzinfo is None else value.astimezone(UTC)
 
 
 class Base(DeclarativeBase):
@@ -27,8 +50,8 @@ class Connection(Base):
     adapter: Mapped[str] = mapped_column(String(32))
     config: Mapped[dict] = mapped_column(JSON)  # non-secret fields only
     secrets_encrypted: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class Project(Base):
@@ -38,7 +61,7 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(64), unique=True)
     git_url: Mapped[str] = mapped_column(String(500))
     subdir: Mapped[str] = mapped_column(String(300), default="")  # "" = repository root
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class Environment(Base):
@@ -52,7 +75,25 @@ class Environment(Base):
     connection_id: Mapped[str] = mapped_column(ForeignKey("connections.id"), index=True)
     target_schema: Mapped[str] = mapped_column(String(200))
     threads: Mapped[int] = mapped_column(Integer, default=4)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class Job(Base):
+    __tablename__ = "jobs"
+    __table_args__ = (UniqueConstraint("project_id", "name"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
+    environment_id: Mapped[str] = mapped_column(ForeignKey("environments.id"), index=True)
+    name: Mapped[str] = mapped_column(String(64))
+    steps: Mapped[list[list[str]]] = mapped_column(JSON)  # dbt commands, run in order
+    schedule_cron: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    schedule_timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    schedule_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # When the scheduler should next start it; NULL when not scheduled. Claimed atomically.
+    next_run_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
 class Run(Base):
@@ -60,13 +101,27 @@ class Run(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     environment_id: Mapped[str] = mapped_column(ForeignKey("environments.id"), index=True)
-    command: Mapped[list[str]] = mapped_column(JSON)
+    job_id: Mapped[str | None] = mapped_column(ForeignKey("jobs.id"), nullable=True, index=True)
+    command: Mapped[list[str]] = mapped_column(JSON)  # the first step (kept for older clients)
+    steps: Mapped[list[list[str]] | None] = mapped_column(JSON, nullable=True)  # NULL on runs before 0002
     status: Mapped[str] = mapped_column(String(20), index=True)
-    trigger: Mapped[str] = mapped_column(String(20))  # "api" or "ui"
+    trigger: Mapped[str] = mapped_column(String(20))  # "api", "ui" or "schedule"
     git_branch: Mapped[str] = mapped_column(String(200))  # as configured when the run started
     git_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
     exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
-    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class ApiToken(Base):
+    __tablename__ = "api_tokens"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    name: Mapped[str] = mapped_column(String(64))
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)  # sha256 hex of the token
+    prefix: Mapped[str] = mapped_column(String(16))  # first characters, to recognise it in the list
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

@@ -5,7 +5,7 @@ import { api, followLogs } from "../api";
 import { AnsiLine } from "../components/AnsiLine";
 import { StatusBadge } from "../components/StatusBadge";
 import { ErrorBanner, PageHeader, useLoad } from "../components/ui";
-import { duration, isActive } from "../format";
+import { duration, isActive, stepsText } from "../format";
 
 export function RunDetailPage() {
   const { runId = "" } = useParams();
@@ -51,10 +51,13 @@ export function RunDetailPage() {
         <dl className="meta">
           <div><dt>Status</dt><dd><StatusBadge status={r.status} /></dd></div>
           <div><dt>Project / environment</dt><dd>{r.project_name} / {r.environment_name}</dd></div>
-          <div><dt>Command</dt><dd className="mono">dbt {r.command.join(" ")}</dd></div>
+          <div><dt>{r.job_name ? "Job" : "Steps"}</dt><dd>
+            {r.job_name && <span className="pill">{r.job_name}</span>}{r.job_name && " "}
+            <span className="mono">{stepsText(r.steps)}</span>
+          </dd></div>
           <div><dt>Commit</dt><dd className="mono">{r.git_branch}{r.git_sha ? ` @ ${r.git_sha.slice(0, 12)}` : ""}</dd></div>
           <div><dt>Duration</dt><dd className="mono">{duration(r)}</dd></div>
-          <div><dt>Triggered by</dt><dd>{r.trigger === "ui" ? "UI" : "API"}</dd></div>
+          <div><dt>Triggered by</dt><dd>{{ ui: "UI", api: "API", schedule: "Schedule" }[r.trigger] ?? r.trigger}</dd></div>
           {r.error && <div className="meta__wide"><dt>Error</dt><dd>{r.error}</dd></div>}
         </dl>
       )}

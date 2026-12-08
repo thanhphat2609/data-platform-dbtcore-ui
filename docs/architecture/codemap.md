@@ -6,31 +6,38 @@ Keep this file current: search it before working in an unfamiliar area.
 apps/api/
   app/main.py                  create_app(): settings, migrations, RunManager, routers, lifespan
   app/config.py                Settings from DBTUI_* environment variables
-  app/auth.py                  Bearer API-token dependency
+  app/auth.py                  Bearer API-token check: DBTUI_API_TOKENS, or stored token hashes
   app/validation.py            Project names, git URLs, branches, subdirs, dbt command allowlist
   app/api/deps.py              Request-scoped DB session, settings, RunManager
   app/api/connections.py       /adapters, /connections (secrets write-only)
   app/api/projects.py          /projects, /projects/{id}/environments, /environments/{id}
-  app/api/runs.py              /runs, /runs/{id}, /runs/{id}/cancel, /runs/{id}/logs (SSE)
+  app/api/jobs.py              /jobs (saved steps + cron schedule per environment)
+  app/api/runs.py              /runs (job, or environment + steps), /runs/{id}, /cancel, /logs (SSE)
+  app/api/tokens.py            /tokens: create (token shown once), list, revoke
   app/connections/adapters.py  Adapter field specs (postgres, redshift, snowflake), default images
   app/connections/secrets.py   SecretBox: Fernet encryption with DBTUI_SECRET_KEY
   app/connections/profiles.py  profiles.yml generation (secrets as env_var references)
-  app/db/models.py             Connection, Project, Environment, Run
-  app/db/session.py            Engine (SQLite pragmas), Alembic upgrade, session factory
-  app/runs/manager.py          RunManager: queue, clone, profiles, timeout, cancel, logs, artifacts
+  app/db/models.py             Connection, Project, Environment, Job, Run, ApiToken; UTCDateTime
+  app/db/session.py            Engine (SQLite pragmas), Alembic upgrade/downgrade, session factory
+  app/jobs/schedule.py         Cron validation, time zones, next fire time (croniter)
+  app/jobs/scheduler.py        Scheduler: polls due jobs, atomic claim, skips overlaps and missed ticks
+  app/runs/manager.py          RunManager: queue, clone, profiles, steps (+ auto deps), timeout, cancel, logs
+  app/runs/create.py           Step validation and run creation (shared by API and scheduler)
   app/runs/checkout.py         Shallow git clone of one branch
   app/runner/base.py           Runner protocol, RunSpec, RunResult, RunStatus
   app/runner/docker.py         DockerRunner + build_docker_command (pure, unit-tested)
   migrations/                  Alembic (render_as_batch for SQLite)
   tests/conftest.py            FakeRunner, temp git repos, settings (SQLite or DBTUI_TEST_DATABASE_URL)
+  tests/test_jobs.py           Jobs, steps, scheduler ticks, API tokens, UTC timestamps
+  tests/test_migrations.py     Upgrade a database holding data, then downgrade
   tests/test_docker_runner.py  DockerRunner against a fake docker CLI
   tests/test_docker_e2e.py     Real dbt in Docker (opt-in: pytest -m docker)
 apps/web/
   src/App.tsx                  Router and shell (sidebar nav)
   src/api.ts                   Typed API client, token storage, SSE log reader
-  src/format.ts                Durations and relative times
-  src/pages/                   RunsPage, RunDetailPage, ProjectsPage, ConnectionsPage, SettingsPage
-  src/components/              StatusBadge, AnsiLine (ANSI colors via tokens), ui.tsx (shared bits)
+  src/format.ts                Durations, relative times, steps parsing, schedule presets
+  src/pages/                   RunsPage, RunDetailPage, JobsPage, ProjectsPage, ConnectionsPage, SettingsPage
+  src/components/              StatusBadge, AnsiLine (ANSI colors via tokens), ui.tsx (Field, useLoad, ...)
   src/styles/tokens.css        Design tokens (light + dark + run-status + log colors)
   src/styles/app.css           Component styles that consume the tokens
   scripts/screenshots.mjs      Captures docs/images/ui-*-{light,dark}.png (make screenshots)

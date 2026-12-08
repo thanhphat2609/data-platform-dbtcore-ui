@@ -25,13 +25,16 @@ class FakeRunner:
         self.specs: list[RunSpec] = []
         self.lines = ["Running with dbt=1.9.0", "Completed successfully"]
         self.exit_code = 0
+        self.exit_codes: dict[str, int] = {}  # per dbt subcommand, e.g. {"test": 1}
         self.block = False  # if True, the run waits until cancelled
         self.ignore_cancel = False  # if True, a cancelled run still exits with exit_code
         self.seen_profiles: list[str] = []
         self._cancelled: dict[str, asyncio.Event] = {}
+        self._current: dict[str, RunSpec] = {}
 
     async def start(self, spec: RunSpec) -> None:
         self.specs.append(spec)
+        self._current[spec.run_id] = spec
         self._cancelled[spec.run_id] = asyncio.Event()
         self.seen_profiles.append((Path(spec.profiles_dir) / "profiles.yml").read_text())
 
@@ -43,26 +46,29 @@ class FakeRunner:
 
     async def wait(self, run_id: str) -> RunResult:
         killed = self._cancelled[run_id].is_set() and not self.ignore_cancel
-        return RunResult(exit_code=143 if killed else self.exit_code)
+        code = self.exit_codes.get(self._current[run_id].command[0], self.exit_code)
+        return RunResult(exit_code=143 if killed else code)
 
     async def cancel(self, run_id: str) -> None:
         if run_id in self._cancelled:
             self._cancelled[run_id].set()
 
 
-def make_repo(root: Path, subdir: str = "analytics", profile: str = "shop") -> Path:
+def make_repo(root: Path, subdir: str = "analytics", profile: str = "shop", packages: bool = False) -> Path:
     """A local git repo with a dbt project in `subdir` on branch main."""
     repo = root / "repo"
     proj = repo / subdir if subdir else repo
     proj.mkdir(parents=True)
     (proj / "dbt_project.yml").write_text(f"name: shop\nversion: '1.0'\nprofile: {profile}\n")
+    if packages:
+        (proj / "packages.yml").write_text("packages:\n  - package: dbt-labs/dbt_utils\n    version: 1.3.0\n")
     env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
     for args in (["init", "-q", "-b", "main"], ["add", "."], ["commit", "-q", "-m", "init"]):
         subprocess.run(["git", *args], cwd=repo, check=True, env=env)
     return repo
 
 
-TABLES = ("runs", "environments", "projects", "connections")
+TABLES = ("runs", "jobs", "environments", "projects", "connections", "api_tokens")
 
 
 @pytest.fixture
@@ -73,6 +79,7 @@ def settings(tmp_path: Path) -> Settings:
         database_url=os.environ.get("DBTUI_TEST_DATABASE_URL", ""),
         allow_local_repos=True,
         secret_key=Fernet.generate_key().decode(),
+        scheduler_enabled=False,  # tests drive the scheduler with tick()
         _env_file=None,
     )
 

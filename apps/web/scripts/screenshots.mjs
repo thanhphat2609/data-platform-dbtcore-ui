@@ -3,7 +3,7 @@
 //
 // Needs:
 // - the API running on :8000 (or DBTUI_API_URL) with some data: a connection, a project with
-//   environments and a few runs. See docs/getting-started/codespaces.md for sample data.
+//   environments, a few jobs and runs, and an API token. See docs/getting-started/codespaces.md for sample data.
 // - an API token: DBTUI_API_TOKEN, else VITE_DEV_API_TOKEN (set in Codespaces).
 // - a Chromium: npx playwright install chromium (or set CHROMIUM_PATH to an existing binary).
 import { spawn } from "node:child_process";
@@ -33,14 +33,17 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   const runs = await api("/runs?limit=50");
-  const shown = runs.find((r) => r.status === "success") ?? runs[0];
+  // Prefer a successful run of a multi-step job: it shows the most of the log view.
+  const shown = runs.find((r) => r.status === "success" && r.steps.length > 1) ?? runs.find((r) => r.status === "success") ?? runs[0];
   if (!shown) throw new Error("No runs yet: start one so the screenshots show real data.");
 
   const pages = [
     { name: "runs", path: "/", ready: "table" },
     { name: "run-detail", path: `/runs/${shown.id}`, ready: "text=Finished:" },
+    { name: "jobs", path: "/jobs", ready: "table" },
     { name: "projects", path: "/projects", ready: "h2" },
     { name: "connections", path: "/connections", ready: "text=encrypted" },
+    { name: "settings", path: "/settings", ready: "text=API tokens" },
   ];
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   for (const scheme of ["light", "dark"]) {

@@ -3,7 +3,8 @@ export type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled
 
 export interface Run {
   id: string; status: RunStatus; project_id: string; project_name: string;
-  environment_id: string; environment_name: string; command: string[]; trigger: string;
+  environment_id: string; environment_name: string; job_id: string | null; job_name: string | null;
+  command: string[]; steps: string[][]; trigger: "api" | "ui" | "schedule";
   git_branch: string; git_sha: string | null; exit_code: number | null; error: string | null;
   created_at: string; started_at: string | null; finished_at: string | null;
 }
@@ -18,6 +19,18 @@ export interface Connection {
   id: string; name: string; adapter: string; config: Record<string, string | number>;
   secrets_set: string[]; created_at: string; updated_at: string;
 }
+
+export interface Job {
+  id: string; name: string; project_id: string; project_name: string; environment_id: string; environment_name: string;
+  steps: string[][]; schedule_cron: string | null; schedule_timezone: string; schedule_enabled: boolean;
+  next_run_at: string | null; created_at: string; updated_at: string;
+  last_run: { id: string; status: RunStatus; created_at: string; started_at: string | null; finished_at: string | null } | null;
+}
+export interface JobInput {
+  name: string; environment_id: string; steps: string[][];
+  schedule_cron: string | null; schedule_timezone: string; schedule_enabled: boolean;
+}
+export interface ApiToken { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
 
 const TOKEN_KEY = "dbtui.apiToken";
 export const getToken = (): string => localStorage.getItem(TOKEN_KEY) ?? import.meta.env.VITE_DEV_API_TOKEN ?? "";
@@ -49,8 +62,9 @@ export const api = {
   health: () => fetch("/api/v1/health").then((r) => r.ok),
   runs: (params = "") => request<Run[]>("GET", `/runs${params}`),
   run: (id: string) => request<Run>("GET", `/runs/${id}`),
-  triggerRun: (environment_id: string, command: string[]) =>
-    request<Run>("POST", "/runs", { environment_id, command, trigger: "ui" }),
+  triggerRun: (environment_id: string, steps: string[][]) =>
+    request<Run>("POST", "/runs", { environment_id, steps, trigger: "ui" }),
+  runJob: (job_id: string) => request<Run>("POST", "/runs", { job_id, trigger: "ui" }),
   cancelRun: (id: string) => request<Run>("POST", `/runs/${id}/cancel`),
   projects: () => request<Project[]>("GET", "/projects"),
   createProject: (body: { name: string; git_url: string; subdir: string }) => request<Project>("POST", "/projects", body),
@@ -64,6 +78,13 @@ export const api = {
     request<Connection>("POST", "/connections", body),
   updateConnection: (id: string, values: Record<string, string>) => request<Connection>("PATCH", `/connections/${id}`, { values }),
   deleteConnection: (id: string) => request<void>("DELETE", `/connections/${id}`),
+  jobs: () => request<Job[]>("GET", "/jobs"),
+  createJob: (body: JobInput) => request<Job>("POST", "/jobs", body),
+  updateJob: (id: string, body: Partial<JobInput>) => request<Job>("PATCH", `/jobs/${id}`, body),
+  deleteJob: (id: string) => request<void>("DELETE", `/jobs/${id}`),
+  tokens: () => request<ApiToken[]>("GET", "/tokens"),
+  createToken: (name: string) => request<ApiToken & { token: string }>("POST", "/tokens", { name }),
+  revokeToken: (id: string) => request<void>("DELETE", `/tokens/${id}`),
 };
 
 /** Follow a run's log (Server-Sent Events over fetch, so the token can be sent as a header). */

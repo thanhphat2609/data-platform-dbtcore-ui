@@ -35,6 +35,14 @@ Back up:
 
 Not automated yet.
 
+## API tokens
+
+`DBTUI_API_TOKENS` in `.env` are bootstrap tokens: use one to sign in to the UI the first time, then create named tokens in **Settings → API tokens** for CI, Airflow and people, and revoke them there. Keep the bootstrap token in the secret manager, not in day-to-day use.
+
+## Schedules
+
+Jobs' cron schedules run inside the API container (ADR 0006). While the API is down nothing runs; ticks missed by more than 10 minutes are skipped, not replayed, so a deploy never starts yesterday's prod job by surprise. The API logs every start and skip (`docker compose logs api | grep scheduler`).
+
 ## Where run data lives
 
 `/var/lib/dbtui` is mounted at the same path in the API container, because run containers are started by the host's Docker daemon and their bind mounts are resolved on the host. `workspaces/` holds per-run checkouts (deleted after each run); `data/` holds logs and artifacts.

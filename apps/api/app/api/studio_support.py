@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -11,7 +12,7 @@ from sqlalchemy import select
 
 from ..db.models import Connection, Environment, Project, StudioWorkspace, User
 from ..git.access import AccessError
-from ..studio.dbt import DbtError
+from ..studio.dbt import DbtError, Target
 from ..studio.paths import PathError
 from ..studio.repo import Conflict, RepoError
 from ..studio.service import Studio
@@ -63,6 +64,29 @@ def load_target_rows(
         conn = s.get(Connection, env.connection_id)
         s.expunge_all()
     return env, conn
+
+
+async def opened_context(request: Request, project_id: str, who: Principal) -> Context:
+    """The context of a working copy that has been opened (cloned, on a branch)."""
+    ctx = await asyncio.to_thread(load_context, request.app.state.sessions, project_id, who)
+    if ctx.workspace is None or not (studio_of(request).root(ctx.user.id, project_id) / ".git").is_dir():
+        raise HTTPException(409, "Open a branch in the Studio first")
+    return ctx
+
+
+def check_idle(request: Request, ctx: Context) -> None:
+    """Refuse what changes or reads the whole working copy while a dbt command uses it."""
+    if studio_of(request).busy(ctx.user.id, ctx.project.id):
+        raise HTTPException(409, "A dbt command is running on your working copy: wait for it or cancel it")
+
+
+async def dbt_target(request: Request, ctx: Context) -> Target:
+    """Where and how the working copy's dbt commands run: its environment's connection, the dev schema."""
+    studio = studio_of(request)
+    ws = ctx.workspace
+    env, conn = await asyncio.to_thread(load_target_rows, request.app.state.sessions, ws.environment_id, ctx.project.id)
+    home = studio.home(ctx.user.id, ctx.project.id)
+    return Target(studio.project_dir(ctx.user.id, ctx.project), home / "dbt", env, conn, ws.dev_schema)
 
 
 @contextmanager

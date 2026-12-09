@@ -27,11 +27,13 @@ SPECIAL = {
     ("PUT", "/studio/{project_id}"): "studio.open",
     ("POST", "/studio/{project_id}/discard"): "studio.discard",
     ("POST", "/studio/{project_id}/pull"): "studio.pull",
+    ("POST", "/studio/{project_id}/commands/{command_id}/cancel"): "studio.command_cancel",
 }
 SKIP = {"/auth/login", "/auth/setup", "/github/webhook"}  # recorded by the routes themselves, or not ours
 # Saving files and trying queries in one's own working copy changes nothing others see: not audited.
-# Commits and pull requests are, by their routes (with the branch and commit).
-SKIP |= {f"/studio/{{project_id}}/{name}" for name in ("file", "move", "compile", "preview", "commit", "pull-request")}
+# Commits, pull requests and terminal commands are, by their routes (with the branch, commit or command).
+_STUDIO_SELF = ("file", "move", "compile", "preview", "commit", "pull-request", "commands")
+SKIP |= {f"/studio/{{project_id}}/{name}" for name in _STUDIO_SELF}
 
 
 def action_of(method: str, path: str) -> str | None:

@@ -221,3 +221,45 @@
     min-height: 640px;
   }
 }
+
+/* Terminal */
+.studio__tab:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.terminal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  flex: 1;
+  min-height: 0;
+}
+.terminal__bar,
+.terminal__prompt,
+.terminal__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.terminal__bar {
+  justify-content: space-between;
+}
+.terminal__prompt .input {
+  flex: 1;
+}
+.terminal__status .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.log.terminal__log {
+  height: auto;
+  flex: 1;
+  min-height: 120px;
+}
+.terminal__bar .btn {
+  flex: none;
+  white-space: nowrap;
+}

@@ -20,7 +20,7 @@ from ..users.audit import record
 from ..users.principal import Principal
 from ..validation import check_git_branch
 from .deps import new_id
-from .studio_support import Context, errors, load_context, studio_of
+from .studio_support import Context, check_idle, errors, load_context, studio_of
 
 router = APIRouter(prefix="/api/v1", tags=["studio"])
 
@@ -122,6 +122,7 @@ async def open_workspace(
         raise HTTPException(422, str(exc)) from None
     if body.environment_id:
         await asyncio.to_thread(_check_environment, request, body.environment_id, project_id)
+    check_idle(request, ctx)
     with errors():
         async with studio.lock(ctx.user.id, project_id), studio.copy(ctx.project, ctx.user) as wc:
             wc.root.parent.mkdir(parents=True, exist_ok=True)
@@ -184,6 +185,7 @@ async def discard(
 ) -> WorkspaceOut:
     ctx = await _context(request, project_id, who)
     _opened(ctx, request)
+    check_idle(request, ctx)
     studio = studio_of(request)
     with errors():
         async with studio.lock(ctx.user.id, project_id), studio.copy(ctx.project, ctx.user) as wc:
@@ -214,6 +216,7 @@ async def commit(project_id: str, body: CommitIn, request: Request, who: Princip
 async def pull(project_id: str, request: Request, who: Principal = Depends(current)) -> WorkspaceOut:
     ctx = await _context(request, project_id, who)
     _opened(ctx, request)
+    check_idle(request, ctx)
     studio = studio_of(request)
     with errors():
         async with studio.lock(ctx.user.id, project_id), studio.copy(ctx.project, ctx.user) as wc:

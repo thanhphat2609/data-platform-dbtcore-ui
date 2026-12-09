@@ -12,6 +12,7 @@ User         someone who signs in: email, scrypt password hash, role (viewer, de
 UserSession  a signed-in browser (only the SHA-256 hash of its cookie is stored)
 AuditEvent   who did what: every change made through the API, sign-ins and failed sign-ins
 StudioWorkspace  one person's working copy of a project in the Studio: branch, dev environment and schema
+StudioCommand    a dbt command someone ran in the Studio terminal, on their working copy (output in a log file)
 """
 
 from datetime import UTC, datetime
@@ -256,3 +257,19 @@ class StudioWorkspace(Base):
     dev_schema: Mapped[str] = mapped_column(String(128))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class StudioCommand(Base):
+    __tablename__ = "studio_commands"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    command: Mapped[list] = mapped_column(JSON)  # dbt arguments, e.g. ["build", "-s", "orders"]
+    branch: Mapped[str] = mapped_column(String(255))
+    dev_schema: Mapped[str] = mapped_column(String(128))
+    status: Mapped[str] = mapped_column(String(16), default="running")  # running | success | failed | cancelled
+    exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)

@@ -12,8 +12,8 @@ Rough order; each milestone should be usable on its own.
 | 5 | Lineage and test results (done) | Parse `manifest.json` and `run_results.json`; model lineage graph with latest results and tests; node details (columns, code, history); results and timings per run; dbt selectors and build from the graph |
 | 6 | Users and roles (done) | Sign-in, roles (viewer, developer, admin), API tokens limited to a project, audit of who ran what |
 | 7 | Studio: editor (done) | Browse and edit the project's files on a branch in the browser, commit and push, open a pull request; compile and preview a model |
-| 8 | Studio: dbt terminal (next) | A dbt-only terminal per user in an isolated container (its own branch checkout, dev schema, no host access) |
-| 9 | Production hardening | Backups, notifications, rootless Docker or a runner service, metrics |
+| 8 | Studio: dbt terminal (done) | A dbt-only terminal per user in an isolated container (its own branch checkout, dev schema, no host access) |
+| 9 | Production hardening (next) | Backups, notifications, hardened containers (read-only root, dropped capabilities, rootless Docker or a runner service), metrics |
 | 10 | UI polish | Keyboard navigation, command palette, empty and error states |
 
 The Studio needs users first: each developer gets their own branch, schema and container.
@@ -26,6 +26,6 @@ Follow-ups noted along the way:
 - Orchestration: re-run only failed tasks; task timeouts; sensors (wait for a source's freshness); cross-project job dependencies.
 - Per-environment environment variables and dbt `--vars`; dbt version per project.
 - Notifications on failure (email, Slack, webhook).
-- Studio: resolve merge conflicts and bring the base branch in from the browser; build and test a model into one's own schema; per-person warehouse credentials; remove working copies of people who left; a long-lived dbt process for faster compiles.
+- Studio: resolve merge conflicts and bring the base branch in from the browser; per-person warehouse credentials; remove working copies of people who left; a long-lived dbt process for faster compiles; a full shell or VS Code in the browser once containers are hardened.
 - Web: update react-router (an advisory affects the version in use; its fix is a major version).
 - Access: sign-in with SSO (OIDC), roles per project for people, password reset by email, audit log retention and export.

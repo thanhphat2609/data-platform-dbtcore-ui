@@ -3,7 +3,7 @@
 Self-hosted UI and API for dbt Core. FastAPI backend (`apps/api`), React + Vite frontend (`apps/web`), SQLite (non-prod) / PostgreSQL (prod), one Docker container per dbt run.
 
 - Read `docs/architecture/codemap.md` before working in an unfamiliar area, and keep it updated when you add or move files.
-- Execution of dbt goes only through the `Runner` protocol (`apps/api/app/runner/base.py`), called only by `RunManager` (`app/runs/manager.py`) and, for Studio compile and preview, `StudioDbt` (`app/studio/dbt.py`). Do not call Docker from routes.
+- Execution of dbt goes only through the `Runner` protocol (`apps/api/app/runner/base.py`), called only by `RunManager` (`app/runs/manager.py`) and, for Studio compile, preview and terminal commands, `StudioDbt` (`app/studio/dbt.py`). Do not call Docker from routes.
 - Connections store secrets encrypted (`DBTUI_SECRET_KEY`); the API never returns them. Runs get a generated `profiles.yml` whose secrets are `env_var()` references. See ADR 0005.
 - Endpoints that start background work (`POST /runs`) must be `async def`; do blocking DB work there with `asyncio.to_thread`.
 - Create runs through `app/runs/create.py` (API, scheduler and GitHub webhooks share it). The scheduler (`app/jobs/scheduler.py`) claims due jobs with a conditional UPDATE; keep that pattern for anything that must fire once across processes (ADR 0006).
@@ -17,7 +17,7 @@ Self-hosted UI and API for dbt Core. FastAPI backend (`apps/api`), React + Vite 
 - Tests: `make test` (SQLite). Also on Postgres with `DBTUI_TEST_DATABASE_URL`, and a real dbt run with `pytest -m docker` (see `tests/test_docker_e2e.py`).
 - **Every change keeps the pictures current:** if it changes the UI, run `make screenshots` and commit `docs/images`; if it changes components, data flow or infrastructure, update the Mermaid diagram in `README.md` and `docs/architecture/overview.md` (they are the same diagram). Also update `README.md` "Where things stand" and the codemap.
 - Lineage and run results are read from the kept dbt artifacts (`app/artifacts/`), not stored in the database; parse defensively (unknown fields, older manifests). See ADR 0009.
-- Studio (ADR 0011): file paths go through `app/studio/paths.py` (`safe_path`: no `..`, no `.git`, no symlink out of the working copy). Git credentials reach the working copy only through `git_env`, never its remote URL. No Studio commits to branches environments deploy from.
+- Studio (ADR 0011): file paths go through `app/studio/paths.py` (`safe_path`: no `..`, no `.git`, no symlink out of the working copy). Git credentials reach the working copy only through `git_env`, never its remote URL. No Studio commits to branches environments deploy from. The terminal (ADR 0012) runs dbt arguments only (`app/studio/commands.py`, never a shell), one command per working copy (its dbt lock), visible only to its owner.
 - Access: every route is checked by `app/auth.py` against the role table in `app/users/policy.py` (write routes are admin-only unless listed). Routes that read or run a project's things must respect project-limited tokens (`Principal.sees`/`check_project`). Changes are audited by a middleware; do not log secrets in audit details. See ADR 0010.
 - Keep SQL portable between SQLite and Postgres (no JSONB, `SKIP LOCKED`, advisory locks). See ADR 0004.
 - Non-prod = Codespaces (`.devcontainer`, `infrastructure/non-prod`). Prod = one VM (`infrastructure/prod`).

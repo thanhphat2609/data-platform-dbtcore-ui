@@ -65,6 +65,8 @@ try {
       { name: "audit", path: "/audit", ready: "table" },
       // The Studio needs a person: a model of the signed-in user's branch, previewed.
       { name: "studio", path: "/studio", ready: ".studio, .studio-open", studio: true },
+      // Its terminal: the opened model built with dbt in the user's schema.
+      { name: "studio-terminal", path: "/studio", ready: ".studio, .studio-open", studio: true, terminal: true },
     );
   }
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
@@ -89,6 +91,7 @@ try {
       await page.goto(url + p.path, { waitUntil: "networkidle" });
       await page.locator(p.ready).first().waitFor({ timeout: 15000 });
       if (p.studio) await showStudio(page, shown);
+      if (p.terminal) await showTerminal(page);
       if (p.lineage) {
         const failing = page.locator(".dag__node", { hasText: "failing" });
         await ((await failing.count()) ? failing : page.locator(".dag__node")).first().click();
@@ -104,6 +107,14 @@ try {
   await browser.close();
 } finally {
   server.kill();
+}
+
+/** Build the opened model from the Studio terminal and wait for dbt to finish. */
+async function showTerminal(page) {
+  await page.getByRole("button", { name: "Terminal", exact: true }).click();
+  await page.getByRole("button", { name: "Build this model" }).click();
+  await page.locator(".terminal__status .badge--running").waitFor({ timeout: 15000 });
+  await page.locator(".terminal__status .badge--running").waitFor({ state: "detached", timeout: 180000 });
 }
 
 /** Open the signed-in user's Studio branch (created once, from the shown run's branch) and preview a model. */

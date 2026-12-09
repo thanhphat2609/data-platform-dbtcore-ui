@@ -12,6 +12,7 @@ import { CodeEditor } from "./studio/CodeEditor";
 import { EditorBar } from "./studio/EditorBar";
 import { FileTree } from "./studio/FileTree";
 import { OutputPanel, type Action } from "./studio/OutputPanel";
+import { TerminalPanel } from "./studio/TerminalPanel";
 
 const SCRATCH = ""; // the path of the scratch query, which is not a file
 const scratchKey = (projectId: string) => `dbtui.studio.scratch.${projectId}`;
@@ -30,7 +31,7 @@ export function StudioPage() {
   const [output, setOutput] = useState<DbtOutput | null>(null);
   const [action, setAction] = useState<Action>("preview");
   const [running, setRunning] = useState(false);
-  const [tab, setTab] = useState<"output" | "changes">("output");
+  const [tab, setTab] = useState<"output" | "terminal" | "changes">("output");
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const w = ws.data;
@@ -247,13 +248,20 @@ export function StudioPage() {
                 <button type="button" aria-pressed={tab === "output"} onClick={() => setTab("output")}>
                   Results
                 </button>
+                <button type="button" aria-pressed={tab === "terminal"} onClick={() => setTab("terminal")}>
+                  Terminal
+                </button>
                 <button type="button" aria-pressed={tab === "changes"} onClick={() => setTab("changes")}>
                   Changes{changes.size ? ` (${changes.size})` : ""}
                 </button>
               </div>
+              {/* Always mounted, so a command's output keeps streaming while another tab is shown. */}
+              <div className="studio__tab" hidden={tab !== "terminal"}>
+                <TerminalPanel client={client} path={path} branch={w!.branch ?? ""} schema={w!.dev_schema} />
+              </div>
               {tab === "output" ? (
                 <OutputPanel output={output} running={running} action={action} />
-              ) : (
+              ) : tab === "terminal" ? null : (
                 <ChangesPanel
                   ws={w!}
                   client={client}

@@ -2,7 +2,7 @@
 
 Self-hosted web UI and API for dbt Core: edit models in the browser, run and schedule jobs, trigger them via API, monitor runs and logs, explore lineage, and connect GitHub.
 
-> **Status: milestone 7 done.** Connections, projects with environments and private-repository access, jobs as task DAGs with schedules and job dependencies, GitHub pull request and merge triggers with checks, dbt runs in Docker with live logs, model lineage with test results, users with roles, project-scoped API tokens and an audit log, and the Studio (edit on your own branch, compile and preview, commit, pull request) work end to end. A dbt terminal per developer is next; see the [roadmap](docs/roadmap.md).
+> **Status: milestone 8 done.** Connections, projects with environments and private-repository access, jobs as task DAGs with schedules and job dependencies, GitHub pull request and merge triggers with checks, dbt runs in Docker with live logs, model lineage with test results, users with roles, project-scoped API tokens and an audit log, and the Studio (edit on your own branch, compile and preview, a dbt terminal, commit, pull request) work end to end. Production hardening is next; see the [roadmap](docs/roadmap.md).
 
 Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 
@@ -14,6 +14,11 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-studio-dark.png">
   <img alt="Studio: the project's files, a model open in the editor on the branch dev/screenshots, and the preview of its rows from the developer's own schema" src="docs/images/ui-studio-light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-studio-terminal-dark.png">
+  <img alt="Studio terminal: dbt build -s customers run on the branch dev/screenshots into the schema dbt_ana, finished with success, and dbt's streamed output" src="docs/images/ui-studio-terminal-light.png">
 </picture>
 
 | Jobs: dependencies, schedules, triggers | Run: task graph and logs | GitHub and API tokens |
@@ -30,7 +35,7 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 
 ## What it does
 
-- **Studio**: edit a project's files in the browser on your own branch (a new one, or an existing feature branch), with a code editor for SQL and YAML. **Compile** a model to see its SQL, or **preview** its first rows, from your own schema (`dbt_<you>`); a scratch query takes `ref()` and macros too. Review the diff, discard, **commit and push** as yourself, pull, and open a **pull request** (through the GitHub App, or GitHub's own form). Branches that environments deploy from are read-only here.
+- **Studio**: edit a project's files in the browser on your own branch (a new one, or an existing feature branch), with a code editor for SQL and YAML. **Compile** a model to see its SQL, or **preview** its first rows, from your own schema (`dbt_<you>`); a scratch query takes `ref()` and macros too. The **terminal** runs dbt commands (`dbt build -s my_model+`, tests, seeds) on your branch and schema, in a container of their own, with live output and cancel; dbt only, never a shell. Review the diff, discard, **commit and push** as yourself, pull, and open a **pull request** (through the GitHub App, or GitHub's own form). Branches that environments deploy from are read-only here.
 - **Connections**: warehouse credentials entered in the UI, with fields taken from each dbt adapter's profile. Secrets are encrypted at rest and never returned by the API.
 - **Projects and environments**: a project is a git repository (and optional subdirectory), public or private: a deploy key generated for you, an access token, or the GitHub App. Each environment (for example `qa`, `prod`) picks a branch, a connection, a target schema and threads. Pick a project in the sidebar to see only its runs, jobs and settings.
 - **Jobs**: a graph of dbt tasks for one environment, like Airflow tasks: each task is one dbt command that runs after the tasks it depends on, with retries; independent tasks run in parallel. Run a job now, from CI by name, on a cron schedule in any time zone, on pull requests, on merges, or **after other jobs** (it starts once all of them have succeeded).
@@ -54,7 +59,7 @@ flowchart LR
   caddy --> api["api<br/>FastAPI"]
   api --> studio["Studio<br/>a git working copy per person,<br/>files, commit + push, pull requests"]
   studio -->|"clone, push<br/>(credentials by env)"| repo
-  studio -->|"compile, preview<br/>own dev schema"| runner
+  studio -->|"compile, preview, terminal<br/>own dev schema"| runner
   api --> authz["Sign-in and roles<br/>session cookies, API tokens,<br/>one role table, audit log"]
   api --> db[("App database<br/>connections and repo credentials (encrypted),<br/>projects, environments, jobs + task DAGs,<br/>runs + task state, users, session and token hashes,<br/>audit log, Studio branches<br/>SQLite: dev · PostgreSQL: prod")]
   api --> hooks["GitHub webhooks<br/>PR and merge triggers<br/>forks skipped"]
@@ -96,8 +101,8 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 | Live logs | Done | SSE stream, ANSI colors, follow mode |
 | App database | Done | SQLAlchemy + Alembic; tests run on SQLite and PostgreSQL in CI |
 | Model lineage and test results | Done | From each run's `manifest.json` and `run_results.json` (dbt 1.5+ artifacts); selectors, node details, build from the graph. Tested with real dbt in Docker |
-| Studio | Done | Working copy per person and project, file tree and CodeMirror editor, compile and preview (model or scratch query) in the developer's schema, diff, discard, commit and push, pull, pull requests via the GitHub App or a compare link. Tested with real dbt in Docker; pull requests against a fake GitHub |
-| Web UI | Done for milestone 7 | Sign-in, runs, run detail (task graph, log per task, results table), jobs (task editor with graph preview, job dependencies), lineage, Studio, projects, connections, users, audit log, settings; actions hidden by role; light and dark |
+| Studio | Done | Working copy per person and project, file tree and CodeMirror editor, compile and preview (model or scratch query) in the developer's schema, a dbt-only terminal (background commands, live output, cancel, history), diff, discard, commit and push, pull, pull requests via the GitHub App or a compare link. Tested with real dbt in Docker; pull requests against a fake GitHub |
+| Web UI | Done for milestone 8 | Sign-in, runs, run detail (task graph, log per task, results table), jobs (task editor with graph preview, job dependencies), lineage, Studio, projects, connections, users, audit log, settings; actions hidden by role; light and dark |
 | Code structure | Enforced in CI | Lines ≤ 120 characters, app files ≤ 300 lines, tests ≤ 400 (`scripts/check_structure.py`); ruff and prettier |
 | CI | Done | API tests on SQLite + Postgres, migrations with data, a real dbt run in Docker, web build, image builds |
 | Codespaces setup (non-prod) | Written, untested on GitHub | Runs locally in the same way (Docker + SQLite) |
@@ -124,7 +129,7 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 │   │   │   ├── jobs/             cron schedules, the scheduler, task DAG validation, job dependencies
 │   │   │   ├── runs/             RunManager, task DAG executor, checkout + profiles, run creation
 │   │   │   ├── runner/           Runner protocol + DockerRunner
-│   │   │   ├── studio/           working copies (git), safe file paths, compile + preview, dbt JSON events
+│   │   │   ├── studio/           working copies (git), safe file paths, compile + preview, terminal commands, dbt JSON events
 │   │   │   └── users/            passwords, sessions, roles policy, audit log
 │   │   ├── migrations/           Alembic
 │   │   └── tests/                pytest (unit, API, jobs + scheduler, orchestration, lineage, users + access, Studio, GitHub, migrations, opt-in e2e)

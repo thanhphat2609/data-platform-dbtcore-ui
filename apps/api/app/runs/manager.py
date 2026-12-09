@@ -28,6 +28,7 @@ from ..db.models import Connection, Environment, Project, Run
 from ..runner.base import Runner, RunStatus
 from .dag_executor import overall
 from .execution import PrepareError, prepare
+from .logfile import follow_file
 from .orchestrator import RunTasks
 from .tasks_store import TaskStore, load_tasks
 
@@ -139,24 +140,8 @@ class RunManager:
 
     async def follow_logs(self, run_id: str, poll_seconds: float = 0.5) -> AsyncIterator[str]:
         """Yield the run's log lines from the start, then new ones until the run ends."""
-        path = self.log_path(run_id)
-        offset, partial = 0, ""
-        while True:
-            active = run_id in self._tasks
-            if path.exists():
-                with path.open("r", encoding="utf-8", errors="replace") as f:
-                    f.seek(offset)
-                    chunk = f.read()
-                    offset = f.tell()
-                lines = (partial + chunk).split("\n")
-                partial = lines.pop()  # keep an unfinished last line for the next read
-                for line in lines:
-                    yield line
-            if not active:
-                if partial:
-                    yield partial
-                return
-            await asyncio.sleep(poll_seconds)
+        async for line in follow_file(self.log_path(run_id), lambda: run_id in self._tasks, poll_seconds):
+            yield line
 
     # ---- the work --------------------------------------------------------------------------
 

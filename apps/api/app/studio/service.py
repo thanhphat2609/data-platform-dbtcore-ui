@@ -66,6 +66,14 @@ class Studio:
     def lock(self, user_id: str, project_id: str) -> asyncio.Lock:
         return self._locks.setdefault(f"{user_id}/{project_id}", asyncio.Lock())
 
+    def dbt_lock(self, user_id: str, project_id: str) -> asyncio.Lock:
+        """One dbt command at a time per working copy: they share its target/ folder."""
+        return self.lock(user_id, project_id + ":dbt")
+
+    def busy(self, user_id: str, project_id: str) -> bool:
+        """A dbt command (the terminal's, or a compile) is using the working copy."""
+        return self.dbt_lock(user_id, project_id).locked()
+
     @asynccontextmanager
     async def copy(self, project: Project, user: User) -> AsyncIterator[WorkingCopy]:
         """The person's working copy, with git credentials for this one operation."""

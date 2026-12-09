@@ -22,7 +22,8 @@ apps/api/
   app/api/tokens.py            /tokens: create (token shown once), list, revoke
   app/api/studio.py            /studio/{project}: open or switch a branch, status, diff, discard, commit + push, pull, PR
   app/api/studio_files.py      /studio/{project}: files, file read/write/delete, move, compile, preview
-  app/api/studio_support.py    Studio route helpers: the person, project and workspace; error mapping
+  app/api/studio_terminal.py   /studio/{project}/commands: run, list, follow (SSE), cancel terminal commands
+  app/api/studio_support.py    Studio route helpers: the person, project and workspace, dbt target; error mapping
   app/api/github.py            /github (status) and /github/webhook (signed; no API token)
   app/artifacts/manifest.py    Manifest parsing (v10-v12): graph nodes, tests per node, columns, code
   app/artifacts/results.py     run_results.json parsing: status, timing, failures, message per node
@@ -34,7 +35,7 @@ apps/api/
   app/connections/secrets.py   SecretBox: Fernet encryption with DBTUI_SECRET_KEY
   app/connections/profiles.py  profiles.yml generation (secrets as env_var references)
   app/db/models.py             Connection, Project, Environment, Job, JobDependency, Run, RunTask, ApiToken, User,
-                               UserSession, AuditEvent, StudioWorkspace; UTCDateTime
+                               UserSession, AuditEvent, StudioWorkspace, StudioCommand; UTCDateTime
   app/git/access.py            Repository access: deploy keys, tokens, App; git env (no argv secrets); URL parsing
   app/git/project_access.py    Setting a project's repository access (API side); GitHub repo of a project
   app/github/client.py         GitHubApp: app JWT (RS256), installation tokens (cached), check runs
@@ -46,6 +47,7 @@ apps/api/
   app/jobs/dag.py              Task validation (keys, cycles, retries), topological order, steps -> chain
   app/jobs/dependencies.py     Jobs that run after jobs: cycle check, DependencyTrigger listener (atomic claim)
   app/runs/manager.py          RunManager: queue, per-job serialization, cancel, logs, listeners, outcome
+  app/runs/logfile.py          follow_file: a log file's lines, then new ones while its writer is active
   app/runs/execution.py        prepare(): checkout + profiles.yml; run_container(): one dbt container
   app/runs/orchestrator.py     RunTasks: one run's tasks (retries, target/<task>, [task] log prefix, timeout)
   app/runs/dag_executor.py     execute_dag(): pure asyncio DAG executor (parallel, upstream_failed, stop)
@@ -60,11 +62,13 @@ apps/api/
   app/studio/service.py        Studio: where working copies live, a lock per copy, git credentials per operation
   app/studio/repo.py           WorkingCopy: clone, switch, status, diff, discard, commit, push, pull (git subprocesses)
   app/studio/paths.py          Safe paths inside a working copy, file list, text read/write, move, delete
-  app/studio/dbt.py            StudioDbt: compile/preview in a container via the Runner, own schema, deps first
+  app/studio/dbt.py            StudioDbt: compile/preview and streamed terminal commands via the Runner, own schema, deps first
+  app/studio/commands.py       The terminal's command line: dbt arguments only, refused flags
+  app/studio/terminal.py       Terminal: background commands, log files, cancel, restart recovery
   app/studio/events.py         Reads dbt --log-format json: compiled SQL, preview rows, errors
   app/runner/base.py           Runner protocol, RunSpec, RunResult, RunStatus
   app/runner/docker.py         DockerRunner + build_docker_command (pure, unit-tested)
-  migrations/                  Alembic (render_as_batch for SQLite); 0004 = tasks, run_tasks, job_dependencies; 0005 = users; 0006 = studio workspaces
+  migrations/                  Alembic (render_as_batch for SQLite); 0004 = tasks, run_tasks, job_dependencies; 0005 = users; 0006 = studio workspaces; 0007 = studio commands
   tests/conftest.py            FakeRunner, temp git repos, settings (SQLite or DBTUI_TEST_DATABASE_URL), GitHub fixtures
   tests/github_support.py      Fake GitHub (httpx.MockTransport), signed webhook delivery, helpers
   tests/test_jobs.py           Jobs, steps, scheduler ticks, API tokens, UTC timestamps
@@ -74,7 +78,8 @@ apps/api/
   tests/test_access.py         Token roles and owners, project-scoped tokens, audit log
   tests/test_studio.py         Studio: branches, files, path safety, roles, commit + push, pull, pull requests
   tests/test_studio_dbt.py     Studio compile and preview (FakeRunner), dbt JSON events
-  tests/test_docker_studio.py  Studio compile and preview with real dbt (opt-in: pytest -m docker)
+  tests/test_studio_terminal.py Studio terminal: parsing, commands, cancel, one at a time, privacy
+  tests/test_docker_studio.py  Studio compile, preview and a terminal dbt build with real dbt (opt-in: pytest -m docker)
   tests/users_support.py       Sign in as a user in tests (explicit session cookies)
   tests/test_lineage.py        Lineage, node details and run results from real (trimmed) dbt artifacts
   tests/fixtures/              manifest.json and run_results.json from dbt 1.9 (jaffle-mini)
@@ -87,6 +92,7 @@ apps/web/
   src/App.tsx                  Router and shell (sidebar nav, project switcher)
   src/auth.tsx                 AuthProvider (sign-in gate), useAuth, <Can role> to hide actions
   src/api-studio.ts            Studio API + types
+  src/logstream.ts             followEvents / followLogs: SSE logs of runs and terminal commands
   src/api-access.ts            Sign-in, users, tokens and audit API + types
   src/project.tsx              Selected project (localStorage); Runs, Jobs and Projects show only it
   src/api.ts                   Typed API client, token storage, SSE log reader
@@ -97,7 +103,7 @@ apps/web/
   src/pages/SignInPage.tsx     Sign in, or create the first admin with a bootstrap token
   src/pages/UsersPage.tsx      Users (admins); AuditPage.tsx: audit log (admins)
   src/pages/StudioPage.tsx     Studio: branch, file tree, editor, results and changes (loaded on demand)
-  src/pages/studio/            BranchForm, FileTree, CodeEditor (CodeMirror), EditorBar, OutputPanel, ChangesPanel
+  src/pages/studio/            BranchForm, FileTree, CodeEditor (CodeMirror), EditorBar, OutputPanel, TerminalPanel, ChangesPanel
   src/pages/lineage/           select.ts (dbt-like selectors), NodePanel (tests, columns, code, history, build)
   src/pages/runs/              RunResults (results table of a finished run)
   src/pages/jobs/              JobForm, TaskEditor (tasks + live graph), JobCells (schedule, triggers)

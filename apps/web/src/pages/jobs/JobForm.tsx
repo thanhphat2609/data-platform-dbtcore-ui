@@ -109,8 +109,9 @@ export function JobForm({
         <legend className="field__label">Tasks</legend>
         <span className="field__hint">
           Each task is one dbt command. A task starts when the tasks it runs after have succeeded; tasks that do not
-          wait for each other run in parallel. If one fails, only the tasks after it are skipped. <code>dbt deps</code>{" "}
-          runs first automatically when the project has packages.
+          wait for each other run in parallel. If one fails, only the tasks after it are skipped.
+          <br />
+          <code>dbt deps</code> runs first automatically when the project has packages.
         </span>
         <TaskEditor tasks={tasks} onChange={setTasks} />
       </fieldset>

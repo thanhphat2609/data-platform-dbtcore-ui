@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     run_env_passthrough: str = ""
     run_cpus: str = "1"
     run_memory: str = "2g"
+    # Hardened run containers (read-only root, no capabilities); turn off only for images that must write outside
+    # the project folder and /tmp.
+    run_hardened: bool = True
+    run_pids_limit: int = 512
     run_timeout_seconds: int = 3600
     # Max runs executing at once; further runs wait in the queue.
     max_concurrent_runs: int = 2
@@ -64,6 +68,13 @@ class Settings(BaseSettings):
     # ("auto": when public_url starts with https://).
     session_hours: int = 168
     cookie_secure: str = "auto"
+    # Email notifications (optional): an SMTP server. security: starttls (port 587), tls (465) or none.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: str = "starttls"
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
     # Allow projects whose git URL is a local path. Development only.
     allow_local_repos: bool = False
 

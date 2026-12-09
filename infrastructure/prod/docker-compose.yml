@@ -29,6 +29,17 @@ services:
       DBTUI_DBT_IMAGES: ${DBTUI_DBT_IMAGES:-}
       DBTUI_MAX_CONCURRENT_RUNS: ${DBTUI_MAX_CONCURRENT_RUNS:-2}
       DBTUI_SESSION_HOURS: ${DBTUI_SESSION_HOURS:-168}
+      # Run containers: read-only root, no capabilities (see docs/infrastructure/prod-vm.md)
+      DBTUI_RUN_HARDENED: ${DBTUI_RUN_HARDENED:-true}
+      DBTUI_RUN_CPUS: ${DBTUI_RUN_CPUS:-1}
+      DBTUI_RUN_MEMORY: ${DBTUI_RUN_MEMORY:-2g}
+      # Email notifications (optional): see docs/operations/production.md
+      DBTUI_SMTP_HOST: ${DBTUI_SMTP_HOST:-}
+      DBTUI_SMTP_PORT: ${DBTUI_SMTP_PORT:-587}
+      DBTUI_SMTP_SECURITY: ${DBTUI_SMTP_SECURITY:-starttls}
+      DBTUI_SMTP_USER: ${DBTUI_SMTP_USER:-}
+      DBTUI_SMTP_PASSWORD: ${DBTUI_SMTP_PASSWORD:-}
+      DBTUI_SMTP_FROM: ${DBTUI_SMTP_FROM:-}
       # The API is reached only through Caddy (no published port), so trust the client address
       # Caddy forwards: sign-in throttling and the audit log then see real addresses, not Caddy's.
       FORWARDED_ALLOW_IPS: "*"
@@ -46,6 +57,12 @@ services:
       - /var/lib/dbtui:/var/lib/dbtui
     depends_on:
       postgres: { condition: service_healthy }
+    healthcheck:  # ready = the app database answers
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
 
   postgres:
     image: postgres:16-alpine

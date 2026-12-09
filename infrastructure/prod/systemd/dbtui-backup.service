@@ -1,0 +1,10 @@
+# Daily backup: copy both files to /etc/systemd/system/, set the path below to where infrastructure/prod is,
+# then: systemctl daemon-reload && systemctl enable --now dbtui-backup.timer
+[Unit]
+Description=Back up dbtui (app database and run data)
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env bash /opt/dbtui/infrastructure/prod/scripts/backup.sh

@@ -1,6 +1,6 @@
 # Prod (VM)
 
-Defined in `infrastructure/prod/`.
+Defined in `infrastructure/prod/`. This page deploys it; for running it day to day (people, notifications, monitoring, backups, upgrades) see [Run in production](../operations/production.md).
 
 ## First time
 
@@ -21,26 +21,17 @@ Point your DNS `A` record at the VM before the first start so Caddy can get a ce
 
 Run `scripts/deploy.sh` again; it pulls the images from `.env` and recreates what changed.
 
-## Security trade-off: the Docker socket
+## Security
 
-The API container mounts `/var/run/docker.sock` so it can start run containers. Anything that can talk to that socket is effectively root on the VM. Mitigations for now: only Caddy is exposed, API tokens are required, and run containers are limited in CPU and memory. If this stops being acceptable, replace the socket with a rootless Docker daemon or a separate runner service (the `Runner` interface makes that a local change).
+Run containers are hardened (read-only root, no capabilities, process, CPU and memory limits). The API container mounts the Docker socket to start them, which makes it root-equivalent on the VM: keep the VM for this app alone. Details and the settings: [Run in production → Security](../operations/production.md#security).
 
 ## Backups
 
-Back up:
+`scripts/backup.sh` dumps the app database and archives `/var/lib/dbtui/data` with checksums; `systemd/dbtui-backup.timer` runs it daily; `scripts/restore.sh` puts a backup back. Copy backups off the VM, and keep `.env` (above all `DBTUI_SECRET_KEY`, which decrypts stored secrets) and the GitHub App's `.pem` in a secret manager. See [Run in production → Backups](../operations/production.md#backups-and-restore).
 
-- the `pgdata` volume: connections (secrets encrypted), projects, environments, run history;
-- `/var/lib/dbtui/data`: run logs and artifacts (`run_results.json`, `manifest.json`);
-- `.env`, in a secret manager. **`DBTUI_SECRET_KEY` is the only way to decrypt stored connection secrets and repository credentials**: lose it and every connection password, token and deploy key must be set again;
-- the GitHub App's `.pem`, if you use one (GitHub can generate a new one any time).
+## Users, notifications, monitoring
 
-Not automated yet.
-
-## Users and API tokens
-
-Open the UI after the first deploy: it asks you to create the first admin, and for one of the bootstrap tokens in `DBTUI_API_TOKENS` to prove you run the server. Then add people in **Users** (viewer, developer or admin) and have CI and Airflow use named tokens from **Settings → API tokens**, limited to one project where they can be. The bootstrap tokens keep admin rights without a user: keep them in the secret manager, not in day-to-day use. Everything changed through the API, and every sign-in, is in **Audit log**. See [ADR 0010](../adr/0010-users-roles-and-audit.md).
-
-Sessions last `DBTUI_SESSION_HOURS` (default 168, one week). The session cookie is HTTPS-only when `DBTUI_PUBLIC_URL` starts with `https://` (set from `DOMAIN`), or with `DBTUI_COOKIE_SECURE=true`.
+See [Run in production](../operations/production.md): first admin and roles, Slack, webhook and email channels (SMTP settings in `.env`), `/api/v1/ready` and `/api/v1/metrics` for Prometheus.
 
 ## Schedules
 

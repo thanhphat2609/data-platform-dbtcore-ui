@@ -21,6 +21,7 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Getting started:
+      - Demo in non-prod: getting-started/demo.md
       - Develop in Codespaces: getting-started/codespaces.md
   - Architecture:
       - Overview: architecture/overview.md
@@ -31,6 +32,8 @@ nav:
       - Non-prod (Codespaces): infrastructure/non-prod.md
       - Prod (VM): infrastructure/prod-vm.md
       - GitHub: infrastructure/github.md
+  - Operations:
+      - Run in production: operations/production.md
   - Design:
       - Design system: design/design-system.md
   - Decisions:
@@ -47,5 +50,6 @@ nav:
       - "0010 Users, roles and audit": adr/0010-users-roles-and-audit.md
       - "0011 Studio working copies": adr/0011-studio-working-copies.md
       - "0012 Studio terminal": adr/0012-studio-terminal.md
+      - "0013 Production hardening": adr/0013-production-hardening.md
   - Research: research/reference-projects.md
   - Roadmap: roadmap.md

@@ -36,6 +36,18 @@ def test_docker_command_mounts_and_never_leaks_secret_values():
     assert cmd[-4:] == ["img:1", "build", "-s", "tag:daily"]
 
 
+def test_docker_command_is_hardened_by_default():
+    cmd = build_docker_command(spec(), DockerOptions())
+    assert "--read-only" in cmd and cmd[cmd.index("--cap-drop") + 1] == "ALL"
+    assert cmd[cmd.index("--security-opt") + 1] == "no-new-privileges"
+    assert cmd[cmd.index("--tmpfs") + 1].startswith("/tmp:rw,nosuid,nodev,")
+    assert cmd[cmd.index("--pids-limit") + 1] == "512"
+    assert cmd.index("--read-only") < cmd.index("img:1")  # docker options, before the image
+    loose = build_docker_command(spec(), DockerOptions(hardened=False, pids=64))
+    assert "--read-only" not in loose and "--cap-drop" not in loose
+    assert loose[loose.index("--pids-limit") + 1] == "64"
+
+
 def test_docker_command_network_only_when_set():
     assert "--network" not in build_docker_command(spec(), DockerOptions())
     cmd = build_docker_command(spec(), DockerOptions(network="host"))

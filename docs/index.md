@@ -1,14 +1,30 @@
 # data-platform-dbtcore-ui
 
-Self-hosted web UI and API for dbt Core: run and schedule jobs, trigger them via API, monitor runs and logs, explore lineage, and connect GitHub.
+Self-hosted web UI and API for dbt Core: edit models in the browser, run and schedule jobs, trigger them via API or GitHub, monitor runs and logs, explore lineage, and get told when a job fails. One VM in production, a codespace for development.
 
-**Status:** milestone 3 done: connections, projects with environments and private-repository access, jobs with cron schedules, GitHub pull request and merge triggers with checks, API tokens, and dbt runs in Docker with live logs. Next: lineage and test results; see the [roadmap](roadmap.md).
+**Status:** milestone 9 done. See the [roadmap](roadmap.md).
 
-| I want to… | Read |
+## What it does
+
+| Area | What you get |
 |---|---|
+| Studio | Edit a project on your own branch, compile and preview models in your own schema, a dbt terminal, commit, push, pull request |
+| Jobs | dbt tasks as a graph (parallel, retries), cron schedules in any time zone, runs after other jobs, on pull requests and merges, from CI by name |
+| Runs | One hardened Docker container per task, live logs, cancel, timeouts, model and test results |
+| Lineage | Models, sources and tests from the last run's artifacts, with their latest results; build a selection |
+| GitHub | Private repositories (deploy key, token or GitHub App), pull request runs in their own schema with checks |
+| People | Email sign-in, viewer / developer / admin, project-limited API tokens, audit log |
+| Operations | Slack, webhook and email notifications, Prometheus metrics, readiness check, backups and restore |
+
+## I want to…
+
+| | Read |
+|---|---|
+| See it working, with sample data | [Demo in non-prod](getting-started/demo.md) |
 | Start developing | [Develop in Codespaces](getting-started/codespaces.md) |
-| Understand how it fits together | [Architecture overview](architecture/overview.md) |
-| Deploy it | [Prod (VM)](infrastructure/prod-vm.md) |
+| Deploy it | [Deploy on a VM](infrastructure/prod-vm.md) |
+| Run it in production: people, alerts, monitoring, backups, upgrades | [Run in production](operations/production.md) |
 | Connect GitHub, private repos | [GitHub](infrastructure/github.md) |
+| Understand how it fits together | [Architecture overview](architecture/overview.md), [Codemap](architecture/codemap.md) |
 | Change the look | [Design system](design/design-system.md) |
 | Know why we chose X | [Decisions](adr/README.md) |

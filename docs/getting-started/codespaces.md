@@ -21,15 +21,17 @@ make test
 
 ## Run the sample project
 
+**Quickest:** `make demo` loads all of the below (and people, more jobs, a notification channel and a run) through the API; then follow the [Demo](demo.md) tour. The steps here do it by hand.
+
 The codespace has a sample warehouse (Postgres on `:5433`) and a tiny dbt project in `examples/jaffle-mini`. The dev API token is `dev-token` (set in `devcontainer.json`, and used by the web app automatically).
 
-In the UI (port 5173):
+In the UI (port 5173), after creating the first admin (see [Sign in](#sign-in-and-api-tokens) below):
 
 1. **Connections → New connection**: PostgreSQL, host `127.0.0.1`, port `5433`, user `warehouse`, password `warehouse-dev`, dbname `analytics`.
 2. **Projects → New project**: name `jaffle-mini`, git URL `/workspaces/data-platform-dbtcore-ui` (local paths are allowed in dev only), subdirectory `examples/jaffle-mini`.
 3. **Environment** on the project: name `qa`, branch `main`, the connection above, schema `jaffle_qa`.
 4. **Runs → New run**: pick `jaffle-mini / qa`, command `build`. The log streams live; expect `PASS=12`.
-5. **Jobs → New job**: name `nightly-qa`, environment `jaffle-mini / qa`, steps `seed` and `build` on two lines, schedule **Every day at 06:00** in your time zone. **Run now** starts it at once; the schedule starts it every day.
+5. **Jobs → New job**: name `nightly-qa`, environment `jaffle-mini / qa`, tasks `seed` (command `seed`) and `build` (command `build`, depends on `seed`), schedule **Every day at 06:00** in your time zone. **Run now** starts it at once; the schedule starts it every day.
 
 Or the same with the API:
 
@@ -65,7 +67,7 @@ Save it as a job with a schedule, and start the job by name (what CI would do):
 
 ```bash
 curl -s localhost:8000/api/v1/jobs -H "$H" -H "Content-Type: application/json" \
-  -d '{"name": "nightly-qa", "environment_id": "<environment id>", "steps": [["seed"], ["build"]], "schedule_cron": "0 6 * * *", "schedule_timezone": "UTC", "schedule_enabled": true}'
+  -d '{"name": "nightly-qa", "environment_id": "<environment id>", "tasks": [{"key": "seed", "command": ["seed"]}, {"key": "build", "command": ["build"], "depends_on": ["seed"]}], "schedule_cron": "0 6 * * *", "schedule_timezone": "UTC", "schedule_enabled": true}'
 ```
 
 ```bash

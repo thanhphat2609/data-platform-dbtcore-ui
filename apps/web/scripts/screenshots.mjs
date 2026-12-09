@@ -33,8 +33,9 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   const runs = await api("/runs?limit=50");
-  // Prefer a successful run of a multi-step job: it shows the most of the log view.
-  const shown = runs.find((r) => r.status === "success" && r.steps.length > 1) ?? runs.find((r) => r.status === "success") ?? runs[0];
+  // Prefer a successful pull request run of a multi-step job: it shows the most of the run view.
+  const shown = runs.find((r) => r.status === "success" && r.pull_request && r.steps.length > 1)
+    ?? runs.find((r) => r.status === "success" && r.steps.length > 1) ?? runs.find((r) => r.status === "success") ?? runs[0];
   if (!shown) throw new Error("No runs yet: start one so the screenshots show real data.");
 
   const pages = [

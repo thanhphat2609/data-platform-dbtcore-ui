@@ -30,6 +30,7 @@ nav:
       - Overview: infrastructure/overview.md
       - Non-prod (Codespaces): infrastructure/non-prod.md
       - Prod (VM): infrastructure/prod-vm.md
+      - GitHub: infrastructure/github.md
   - Design:
       - Design system: design/design-system.md
   - Decisions:
@@ -40,5 +41,6 @@ nav:
       - "0004 SQLite vs Postgres": adr/0004-sqlite-non-prod-postgres-prod.md
       - "0005 Connections and environments": adr/0005-connections-environments-generated-profiles.md
       - "0006 In-process scheduler": adr/0006-in-process-scheduler.md
+      - "0007 GitHub integration": adr/0007-github-integration.md
   - Research: research/reference-projects.md
   - Roadmap: roadmap.md

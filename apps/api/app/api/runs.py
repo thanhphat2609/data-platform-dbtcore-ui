@@ -62,6 +62,9 @@ class RunOut(BaseModel):
     trigger: str
     git_branch: str
     git_sha: str | None
+    pull_request: int | None
+    target_schema: str  # where dbt built: the environment's schema, or the pull request's own
+    github_repo: str | None
     exit_code: int | None
     error: str | None
     created_at: datetime
@@ -83,7 +86,9 @@ def _out(run: Run, env: Environment, project: Project, job_name: str | None) -> 
         id=run.id, status=RunStatus(run.status), project_id=project.id, project_name=project.name,
         environment_id=env.id, environment_name=env.name, job_id=run.job_id, job_name=job_name,
         command=run.command, steps=run.steps or [run.command], trigger=run.trigger,
-        git_branch=run.git_branch, git_sha=run.git_sha, exit_code=run.exit_code, error=run.error,
+        git_branch=run.git_branch, git_sha=run.git_sha or run.requested_sha, pull_request=run.pull_request,
+        target_schema=run.target_schema or env.target_schema, github_repo=run.github_repo,
+        exit_code=run.exit_code, error=run.error,
         created_at=run.created_at, started_at=run.started_at, finished_at=run.finished_at,
     )
 
@@ -140,8 +145,11 @@ async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depen
 
 @router.get("/runs", response_model=list[RunOut])
 def list_runs(project_id: str | None = None, environment_id: str | None = None, job_id: str | None = None,
-              status: RunStatus | None = None, limit: int = 50, s: Session = Depends(get_session)) -> list[RunOut]:
+              status: RunStatus | None = None, pull_request: int | None = None, limit: int = 50,
+              s: Session = Depends(get_session)) -> list[RunOut]:
     q = _query().order_by(Run.created_at.desc()).limit(max(1, min(limit, 200)))
+    if pull_request is not None:
+        q = q.where(Run.pull_request == pull_request)
     if job_id:
         q = q.where(Run.job_id == job_id)
     if project_id:

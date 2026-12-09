@@ -3,10 +3,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 
-from .api import connections, jobs, projects, runs, tokens
+from .api import connections, github, jobs, projects, runs, tokens
 from .auth import require_token
 from .config import Settings, settings as default_settings
 from .db.session import make_engine, migrate, session_factory
+from .github.checks import CheckReporter
+from .github.client import GitHubApp
 from .jobs.scheduler import Scheduler
 from .runner.base import Runner
 from .runner.docker import DockerOptions, DockerRunner
@@ -24,7 +26,8 @@ def _configure_logging() -> None:
         logger.propagate = False
 
 
-def create_app(settings: Settings | None = None, runner: Runner | None = None, scheduler: bool = True) -> FastAPI:
+def create_app(settings: Settings | None = None, runner: Runner | None = None, scheduler: bool = True,
+               github_app: GitHubApp | None = None) -> FastAPI:
     st = settings or default_settings
     _configure_logging()
 
@@ -38,8 +41,12 @@ def create_app(settings: Settings | None = None, runner: Runner | None = None, s
         app.state.sessions = session_factory(engine)
         # One runner per process: it tracks the runs it started.
         run_with = runner or DockerRunner(DockerOptions(cpus=st.run_cpus, memory=st.run_memory, network=st.run_network))
-        app.state.manager = RunManager(st, run_with, app.state.sessions)
-        app.state.manager.recover_interrupted()
+        app.state.github = github_app or GitHubApp(st)
+        app.state.manager = RunManager(st, run_with, app.state.sessions, github=app.state.github)
+        if app.state.github.configured:
+            app.state.manager.add_listener(CheckReporter(app.state.github, app.state.sessions, st.public_url).sync)
+        # Close the GitHub checks of runs a restart interrupted.
+        app.state.manager.notify(app.state.manager.recover_interrupted())
         app.state.scheduler = Scheduler(app.state.sessions, app.state.manager, poll_seconds=st.scheduler_poll_seconds)
         if scheduler and st.scheduler_enabled:
             app.state.scheduler.start()
@@ -50,7 +57,7 @@ def create_app(settings: Settings | None = None, runner: Runner | None = None, s
             await app.state.manager.shutdown()
             engine.dispose()
 
-    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.3.0", lifespan=lifespan)
+    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.4.0", lifespan=lifespan)
 
     @app.get("/api/v1/health", tags=["health"])
     def health() -> dict[str, str]:
@@ -58,6 +65,8 @@ def create_app(settings: Settings | None = None, runner: Runner | None = None, s
 
     for module in (connections, projects, jobs, runs, tokens):
         app.include_router(module.router, dependencies=[Depends(require_token)])
+    # Its status route takes a token; its webhook is verified by GitHub's signature instead.
+    app.include_router(github.router)
     return app
 
 

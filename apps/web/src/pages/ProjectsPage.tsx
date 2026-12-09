@@ -1,15 +1,57 @@
-import { FolderGit2, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, Copy, FolderGit2, KeyRound, Pencil, PlugZap, Plus, RefreshCw, Trash2, X, XCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { api, type Connection, type Project } from "../api";
+import { api, type AccessCheck, type Connection, type GitAuth, type Project, type ProjectPatch } from "../api";
 import { Empty, ErrorBanner, Field, PageHeader, useLoad } from "../components/ui";
+import { GIT_AUTH_LABEL } from "../format";
+import { useProject } from "../project";
 
-function NewProjectForm({ onDone }: { onDone: () => void }) {
+const ACCESS_HINT: Record<GitAuth, string> = {
+  none: "Public repository, or one this server can already reach",
+  deploy_key: "We generate an SSH key; add its public half to the repository (read-only). Needs a git@… URL",
+  token: "HTTPS token with read access, e.g. a GitHub fine-grained token. Needs an https:// URL",
+  github_app: "Short-lived tokens from the GitHub App configured in Settings. Needs an https://github.com/… URL",
+};
+
+function AccessFields({ mode, setMode, token, setToken, username, setUsername, tokenSet }: {
+  mode: GitAuth; setMode: (m: GitAuth) => void; token: string; setToken: (t: string) => void;
+  username: string; setUsername: (u: string) => void; tokenSet: boolean;
+}) {
+  return (
+    <>
+      <Field label="Repository access" hint={ACCESS_HINT[mode]}>
+        <select value={mode} onChange={(e) => setMode(e.target.value as GitAuth)}>
+          {(Object.keys(ACCESS_HINT) as GitAuth[]).map((m) => <option key={m} value={m}>{GIT_AUTH_LABEL[m]}</option>)}
+        </select>
+      </Field>
+      {mode === "token" && (
+        <>
+          <Field label="Token" hint={tokenSet ? "Stored. Leave empty to keep it" : "Stored encrypted; never shown again"}>
+            <input type="password" className="mono" value={token} autoComplete="off"
+              onChange={(e) => setToken(e.target.value)} required={!tokenSet} />
+          </Field>
+          <Field label="Username" hint="Leave empty for GitHub (x-access-token)">
+            <input className="mono" value={username} autoComplete="off" onChange={(e) => setUsername(e.target.value)} />
+          </Field>
+        </>
+      )}
+    </>
+  );
+}
+
+function NewProjectForm({ onDone }: { onDone: (p: Project) => void }) {
   const [form, setForm] = useState({ name: "", git_url: "", subdir: "" });
+  const [mode, setMode] = useState<GitAuth>("none");
+  const [token, setToken] = useState("");
+  const [username, setUsername] = useState("");
   const [error, setError] = useState<unknown>(null);
   async function submit(e: FormEvent) {
     e.preventDefault();
-    try { await api.createProject(form); onDone(); } catch (err) { setError(err); }
+    try {
+      onDone(await api.createProject({
+        ...form, git_auth: mode, ...(mode === "token" ? { git_token: token, git_username: username } : {}),
+      }));
+    } catch (err) { setError(err); }
   }
   return (
     <form className="panel form-grid" onSubmit={submit} aria-label="New project">
@@ -22,9 +64,105 @@ function NewProjectForm({ onDone }: { onDone: () => void }) {
       <Field label="Folder with dbt_project.yml" hint="Leave empty for the repository root">
         <input className="mono" value={form.subdir} onChange={(e) => setForm({ ...form, subdir: e.target.value })} />
       </Field>
-      <div className="form-actions"><button className="btn btn--primary" type="submit">Create project</button></div>
-      <ErrorBanner error={error} />
+      <AccessFields mode={mode} setMode={setMode} token={token} setToken={setToken}
+        username={username} setUsername={setUsername} tokenSet={false} />
+      <div className="form-actions form-grid__wide"><button className="btn btn--primary" type="submit">Create project</button></div>
+      <div className="form-grid__wide"><ErrorBanner error={error} /></div>
     </form>
+  );
+}
+
+function AccessEditor({ project, onDone, onCancel }: { project: Project; onDone: () => void; onCancel: () => void }) {
+  const [gitUrl, setGitUrl] = useState(project.git_url);
+  const [subdir, setSubdir] = useState(project.subdir);
+  const [mode, setMode] = useState<GitAuth>(project.git_auth);
+  const [token, setToken] = useState("");
+  const [username, setUsername] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const body: ProjectPatch = { git_url: gitUrl, subdir, git_auth: mode };
+    if (mode === "token" && token) body.git_token = token;
+    if (mode === "token" && username) body.git_username = username;
+    try { await api.updateProject(project.id, body); onDone(); } catch (err) { setError(err); }
+  }
+  return (
+    <form className="form-grid" onSubmit={submit} aria-label={`Repository settings for ${project.name}`}>
+      <Field label="Git repository">
+        <input className="mono" value={gitUrl} onChange={(e) => setGitUrl(e.target.value)} required />
+      </Field>
+      <Field label="Folder with dbt_project.yml">
+        <input className="mono" value={subdir} onChange={(e) => setSubdir(e.target.value)} />
+      </Field>
+      <AccessFields mode={mode} setMode={setMode} token={token} setToken={setToken} username={username}
+        setUsername={setUsername} tokenSet={project.git_auth === "token" && project.git_credentials_set} />
+      <div className="form-actions form-grid__wide">
+        <button className="btn btn--primary" type="submit">Save</button>
+        <button className="btn btn--ghost" type="button" onClick={onCancel}><X size={14} aria-hidden="true" />Cancel</button>
+      </div>
+      <div className="form-grid__wide"><ErrorBanner error={error} /></div>
+    </form>
+  );
+}
+
+function RepoAccess({ project, onChanged }: { project: Project; onChanged: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<AccessCheck | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+
+  async function check() {
+    setChecking(true); setResult(null);
+    try { setResult(await api.checkAccess(project.id)); } catch (err) { setError(err); } finally { setChecking(false); }
+  }
+  async function regenerate() {
+    if (!confirm("Generate a new deploy key? The old one stops working once you remove it from the repository.")) return;
+    try { await api.updateProject(project.id, { regenerate_deploy_key: true }); onChanged(); } catch (err) { setError(err); }
+  }
+  return (
+    <div className="card__body repo-access">
+      <div className="repo-access__row">
+        <span className="field__label">Repository access</span>
+        <span className="pill"><KeyRound size={12} aria-hidden="true" /> {GIT_AUTH_LABEL[project.git_auth]}</span>
+        {project.github_repo && <span className="muted small">GitHub · {project.github_repo}</span>}
+        <div className="toolbar__actions">
+          <button className="btn btn--secondary" type="button" onClick={() => void check()} disabled={checking}>
+            <PlugZap size={14} aria-hidden="true" />{checking ? "Checking…" : "Check access"}
+          </button>
+          <button className="btn btn--ghost" type="button" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+            <Pencil size={14} aria-hidden="true" />Edit
+          </button>
+        </div>
+      </div>
+      {result && (
+        <p className={`badge ${result.ok ? "badge--success" : "badge--failed"}`} role="status">
+          {result.ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <XCircle size={14} aria-hidden="true" />}
+          {result.message}
+        </p>
+      )}
+      {project.git_auth === "deploy_key" && project.git_public_key && (
+        <div className="deploy-key">
+          <p className="small">
+            Add this key to the repository as a <strong>read-only deploy key</strong>
+            {project.github_repo ? <> (GitHub: <em>Settings → Deploy keys → Add deploy key</em>)</> : null}:
+          </p>
+          <div className="reveal">
+            <code className="mono">{project.git_public_key}</code>
+            <button className="btn btn--secondary" type="button"
+              onClick={() => navigator.clipboard.writeText(project.git_public_key!).then(() => setCopied(true))}>
+              <Copy size={14} aria-hidden="true" />{copied ? "Copied" : "Copy"}
+            </button>
+            <button className="btn btn--ghost" type="button" onClick={() => void regenerate()}>
+              <RefreshCw size={14} aria-hidden="true" />New key
+            </button>
+          </div>
+        </div>
+      )}
+      {editing && <AccessEditor project={project} onCancel={() => setEditing(false)}
+        onDone={() => { setEditing(false); setResult(null); onChanged(); }} />}
+      <ErrorBanner error={error} />
+    </div>
   );
 }
 
@@ -64,12 +202,13 @@ function NewEnvironmentForm({ project, connections, onDone }: { project: Project
 }
 
 export function ProjectsPage() {
-  const projects = useLoad(() => api.projects());
+  const { projects: all, project: selected, setProjectId, reload } = useProject();
   const connections = useLoad(() => api.connections());
   const [creating, setCreating] = useState(false);
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
-  const act = (p: Promise<unknown>) => p.then(() => { setError(null); void projects.reload(); }, setError);
+  const act = (p: Promise<unknown>) => p.then(() => { setError(null); void reload(); }, setError);
+  const shown = selected ? [selected] : all;
 
   return (
     <>
@@ -78,10 +217,13 @@ export function ProjectsPage() {
           <Plus size={14} aria-hidden="true" />New project
         </button>
       </PageHeader>
-      {creating && <NewProjectForm onDone={() => { setCreating(false); void projects.reload(); }} />}
-      <ErrorBanner error={projects.error ?? error} />
-      {projects.data?.length === 0 && <Empty>No projects yet. A project is a git repository plus the folder that holds <code>dbt_project.yml</code>.</Empty>}
-      {projects.data?.map((p) => (
+      {creating && <NewProjectForm onDone={(p) => { setCreating(false); void reload().then(() => setProjectId(p.id)); }} />}
+      <ErrorBanner error={error} />
+      {selected && all && all.length > 1 && (
+        <p className="muted small">Showing {selected.name}. <button className="link-button" type="button" onClick={() => setProjectId("")}>Show all projects</button></p>
+      )}
+      {all?.length === 0 && <Empty>No projects yet. A project is a git repository plus the folder that holds <code>dbt_project.yml</code>.</Empty>}
+      {shown?.map((p) => (
         <section key={p.id} className="card" aria-label={`Project ${p.name}`}>
           <header className="card__header">
             <div>
@@ -98,6 +240,7 @@ export function ProjectsPage() {
               </button>
             </div>
           </header>
+          <RepoAccess project={p} onChanged={() => void reload()} />
           {p.environments.length > 0 ? (
             <table className="table table--inner">
               <thead><tr><th>Environment</th><th>Branch</th><th>Connection</th><th>Target schema</th><th>Threads</th><th /></tr></thead>
@@ -122,7 +265,7 @@ export function ProjectsPage() {
           ) : <p className="muted card__body">No environments. Add one (for example qa and prod) to run this project.</p>}
           {addingTo === p.id && connections.data && (
             <div className="card__body">
-              <NewEnvironmentForm project={p} connections={connections.data} onDone={() => { setAddingTo(null); void projects.reload(); }} />
+              <NewEnvironmentForm project={p} connections={connections.data} onDone={() => { setAddingTo(null); void reload(); }} />
             </div>
           )}
         </section>

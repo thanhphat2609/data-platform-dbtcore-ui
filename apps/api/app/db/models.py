@@ -9,7 +9,7 @@ ApiToken     an API token created in the UI (only its SHA-256 hash is stored)
 """
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, TypeDecorator, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, TypeDecorator, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -61,6 +61,11 @@ class Project(Base):
     name: Mapped[str] = mapped_column(String(64), unique=True)
     git_url: Mapped[str] = mapped_column(String(500))
     subdir: Mapped[str] = mapped_column(String(300), default="")  # "" = repository root
+    # How runs reach the repository: "none" (public), "deploy_key" (SSH key we generate),
+    # "token" (HTTPS token) or "github_app" (installation token of the configured GitHub App).
+    git_auth: Mapped[str] = mapped_column(String(20), default="none")
+    git_secret_encrypted: Mapped[str] = mapped_column(Text, default="")  # SecretBox; never returned
+    git_public_key: Mapped[str] = mapped_column(Text, default="")  # deploy key, to add to the repo
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
@@ -90,6 +95,9 @@ class Job(Base):
     schedule_cron: Mapped[str | None] = mapped_column(String(100), nullable=True)
     schedule_timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     schedule_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # GitHub App triggers: on pull requests into the environment's branch, and on pushes to it.
+    run_on_pull_request: Mapped[bool] = mapped_column(Boolean, default=False)
+    run_on_merge: Mapped[bool] = mapped_column(Boolean, default=False)
     # When the scheduler should next start it; NULL when not scheduled. Claimed atomically.
     next_run_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
@@ -105,9 +113,18 @@ class Run(Base):
     command: Mapped[list[str]] = mapped_column(JSON)  # the first step (kept for older clients)
     steps: Mapped[list[list[str]] | None] = mapped_column(JSON, nullable=True)  # NULL on runs before 0002
     status: Mapped[str] = mapped_column(String(20), index=True)
-    trigger: Mapped[str] = mapped_column(String(20))  # "api", "ui" or "schedule"
+    # "api", "ui", "schedule", "pull_request" or "merge"
+    trigger: Mapped[str] = mapped_column(String(20))
     git_branch: Mapped[str] = mapped_column(String(200))  # as configured when the run started
-    git_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    git_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)  # what was checked out
+    # GitHub-triggered runs check out this commit (not the branch tip) ...
+    requested_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    pull_request: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # ... pull request runs build into their own schema ...
+    target_schema: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # ... and report to a check run on the commit.
+    github_repo: Mapped[str | None] = mapped_column(String(200), nullable=True)  # owner/name
+    github_check_run_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)

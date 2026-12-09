@@ -28,6 +28,12 @@ services:
       DBTUI_WORKSPACE_DIR: /var/lib/dbtui/workspaces
       DBTUI_DBT_IMAGES: ${DBTUI_DBT_IMAGES:-}
       DBTUI_MAX_CONCURRENT_RUNS: ${DBTUI_MAX_CONCURRENT_RUNS:-2}
+      # GitHub (optional): see docs/infrastructure/github.md
+      DBTUI_PUBLIC_URL: https://${DOMAIN}
+      DBTUI_GITHUB_WEBHOOK_SECRET: ${DBTUI_GITHUB_WEBHOOK_SECRET:-}
+      DBTUI_GITHUB_APP_ID: ${DBTUI_GITHUB_APP_ID:-}
+      DBTUI_GITHUB_APP_PRIVATE_KEY_FILE: ${DBTUI_GITHUB_APP_PRIVATE_KEY_FILE:-}
+      DBTUI_GITHUB_API_URL: ${DBTUI_GITHUB_API_URL:-https://api.github.com}
     volumes:
       # The API starts one container per dbt run through the host Docker daemon.
       # Mounting the socket gives the API root-equivalent power on the VM: keep the API

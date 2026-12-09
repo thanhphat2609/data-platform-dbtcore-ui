@@ -31,7 +31,8 @@ Back up:
 
 - the `pgdata` volume: connections (secrets encrypted), projects, environments, run history;
 - `/var/lib/dbtui/data`: run logs and artifacts (`run_results.json`, `manifest.json`);
-- `.env`, in a secret manager. **`DBTUI_SECRET_KEY` is the only way to decrypt stored connection secrets**: lose it and every connection password must be entered again.
+- `.env`, in a secret manager. **`DBTUI_SECRET_KEY` is the only way to decrypt stored connection secrets and repository credentials**: lose it and every connection password, token and deploy key must be set again;
+- the GitHub App's `.pem`, if you use one (GitHub can generate a new one any time).
 
 Not automated yet.
 
@@ -43,6 +44,10 @@ Not automated yet.
 
 Jobs' cron schedules run inside the API container (ADR 0006). While the API is down nothing runs; ticks missed by more than 10 minutes are skipped, not replayed, so a deploy never starts yesterday's prod job by surprise. The API logs every start and skip (`docker compose logs api | grep scheduler`).
 
+## GitHub
+
+Optional. Set `DBTUI_GITHUB_WEBHOOK_SECRET` (and the App's ID and key file, for checks) in `.env`; `DBTUI_PUBLIC_URL` is set from `DOMAIN`. The webhook route, `/api/v1/github/webhook`, is reached through Caddy like the rest of the API and refuses any delivery that is not signed with the secret. Setup: [GitHub](github.md).
+
 ## Where run data lives
 
-`/var/lib/dbtui` is mounted at the same path in the API container, because run containers are started by the host's Docker daemon and their bind mounts are resolved on the host. `workspaces/` holds per-run checkouts (deleted after each run); `data/` holds logs and artifacts.
+`/var/lib/dbtui` is mounted at the same path in the API container, because run containers are started by the host's Docker daemon and their bind mounts are resolved on the host. `workspaces/` holds per-run checkouts (deleted after each run); `data/` holds logs, artifacts and `ssh/known_hosts` (SSH host keys recorded for deploy-key projects).

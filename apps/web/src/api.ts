@@ -1,18 +1,37 @@
 // Typed client for the API. The token lives in localStorage (set on the Settings page).
 export type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled";
 
+export type Trigger = "api" | "ui" | "schedule" | "pull_request" | "merge";
+export type GitAuth = "none" | "deploy_key" | "token" | "github_app";
+
 export interface Run {
   id: string; status: RunStatus; project_id: string; project_name: string;
   environment_id: string; environment_name: string; job_id: string | null; job_name: string | null;
-  command: string[]; steps: string[][]; trigger: "api" | "ui" | "schedule";
+  command: string[]; steps: string[][]; trigger: Trigger;
   git_branch: string; git_sha: string | null; exit_code: number | null; error: string | null;
+  pull_request: number | null; target_schema: string; github_repo: string | null;
   created_at: string; started_at: string | null; finished_at: string | null;
 }
 export interface Environment {
   id: string; project_id: string; name: string; git_branch: string; connection_id: string;
   connection_name: string; target_schema: string; threads: number;
 }
-export interface Project { id: string; name: string; git_url: string; subdir: string; created_at: string; environments: Environment[] }
+export interface Project {
+  id: string; name: string; git_url: string; subdir: string; created_at: string; environments: Environment[];
+  git_auth: GitAuth; git_public_key: string | null; git_credentials_set: boolean; github_repo: string | null;
+}
+export interface ProjectInput {
+  name: string; git_url: string; subdir: string; git_auth: GitAuth; git_token?: string; git_username?: string;
+}
+export interface ProjectPatch {
+  git_url?: string; subdir?: string; git_auth?: GitAuth; git_token?: string; git_username?: string;
+  regenerate_deploy_key?: boolean;
+}
+export interface AccessCheck { ok: boolean; message: string; default_branch: string | null; branches: string[]; missing_branches: string[] }
+export interface GitHubStatus {
+  configured: boolean; app_id: string | null; host: string; webhook_secret_set: boolean; webhook_url: string | null;
+  public_url_set: boolean; app_name: string | null; app_url: string | null; error: string | null;
+}
 export interface AdapterField { name: string; label: string; type: "string" | "integer" | "secret"; required: boolean; default: string | number | null; help: string }
 export interface Adapter { type: string; label: string; fields: AdapterField[]; schema_field: string }
 export interface Connection {
@@ -24,11 +43,13 @@ export interface Job {
   id: string; name: string; project_id: string; project_name: string; environment_id: string; environment_name: string;
   steps: string[][]; schedule_cron: string | null; schedule_timezone: string; schedule_enabled: boolean;
   next_run_at: string | null; created_at: string; updated_at: string;
+  run_on_pull_request: boolean; run_on_merge: boolean; git_branch: string;
   last_run: { id: string; status: RunStatus; created_at: string; started_at: string | null; finished_at: string | null } | null;
 }
 export interface JobInput {
   name: string; environment_id: string; steps: string[][];
   schedule_cron: string | null; schedule_timezone: string; schedule_enabled: boolean;
+  run_on_pull_request: boolean; run_on_merge: boolean;
 }
 export interface ApiToken { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
 
@@ -67,7 +88,10 @@ export const api = {
   runJob: (job_id: string) => request<Run>("POST", "/runs", { job_id, trigger: "ui" }),
   cancelRun: (id: string) => request<Run>("POST", `/runs/${id}/cancel`),
   projects: () => request<Project[]>("GET", "/projects"),
-  createProject: (body: { name: string; git_url: string; subdir: string }) => request<Project>("POST", "/projects", body),
+  createProject: (body: ProjectInput) => request<Project>("POST", "/projects", body),
+  updateProject: (id: string, body: ProjectPatch) => request<Project>("PATCH", `/projects/${id}`, body),
+  checkAccess: (id: string) => request<AccessCheck>("POST", `/projects/${id}/check-access`),
+  github: (check = false) => request<GitHubStatus>("GET", `/github${check ? "?check=true" : ""}`),
   deleteProject: (id: string) => request<void>("DELETE", `/projects/${id}`),
   createEnvironment: (projectId: string, body: Omit<Environment, "id" | "project_id" | "connection_name">) =>
     request<Environment>("POST", `/projects/${projectId}/environments`, body),
@@ -78,7 +102,7 @@ export const api = {
     request<Connection>("POST", "/connections", body),
   updateConnection: (id: string, values: Record<string, string>) => request<Connection>("PATCH", `/connections/${id}`, { values }),
   deleteConnection: (id: string) => request<void>("DELETE", `/connections/${id}`),
-  jobs: () => request<Job[]>("GET", "/jobs"),
+  jobs: (projectId = "") => request<Job[]>("GET", `/jobs${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`),
   createJob: (body: JobInput) => request<Job>("POST", "/jobs", body),
   updateJob: (id: string, body: Partial<JobInput>) => request<Job>("PATCH", `/jobs/${id}`, body),
   deleteJob: (id: string) => request<void>("DELETE", `/jobs/${id}`),

@@ -1,9 +1,10 @@
-import { CalendarClock, Pencil, Play, Plus, Trash2, X } from "lucide-react";
+import { CalendarClock, GitMerge, GitPullRequest, Pencil, Play, Plus, Trash2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type Job, type JobInput, type Project } from "../api";
 import { StatusBadge } from "../components/StatusBadge";
 import { Empty, ErrorBanner, Field, PageHeader, useLoad } from "../components/ui";
+import { useProject } from "../project";
 import {
   SCHEDULE_PRESETS, ago, browserTimeZone, describeCron, parseSteps, stepsText, stepsToText, until,
 } from "../format";
@@ -23,6 +24,8 @@ function JobForm({ projects, job, onDone, onCancel }: {
   );
   const [timezone, setTimezone] = useState(job?.schedule_timezone ?? browserTimeZone());
   const [enabled, setEnabled] = useState(job?.schedule_enabled ?? false);
+  const [onPr, setOnPr] = useState(job?.run_on_pull_request ?? false);
+  const [onMerge, setOnMerge] = useState(job?.run_on_merge ?? false);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -46,6 +49,7 @@ function JobForm({ projects, job, onDone, onCancel }: {
     const body: JobInput = {
       name, environment_id: envId, steps: parseSteps(steps),
       schedule_cron: cron.trim() || null, schedule_timezone: timezone, schedule_enabled: enabled && !!cron.trim(),
+      run_on_pull_request: onPr, run_on_merge: onMerge,
     };
     try {
       if (job) await api.updateJob(job.id, { ...body, schedule_cron: body.schedule_cron ?? "" });
@@ -55,6 +59,8 @@ function JobForm({ projects, job, onDone, onCancel }: {
   }
 
   const sameProject = job ? envs.filter((e) => e.project_id === job.project_id) : envs;
+  const env = envs.find((e) => e.id === envId);
+  const onGitHub = !!projects.find((p) => p.id === env?.project_id)?.github_repo;
   return (
     <form className="panel form-grid" onSubmit={submit} aria-label={job ? `Edit job ${job.name}` : "New job"}>
       <Field label="Name" hint="Lowercase, e.g. nightly-build">
@@ -95,6 +101,21 @@ function JobForm({ projects, job, onDone, onCancel }: {
           </label>
         </>
       )}
+      <fieldset className="field form-grid__wide triggers">
+        <legend className="field__label">GitHub triggers</legend>
+        <label className="check">
+          <input type="checkbox" checked={onPr} onChange={(e) => setOnPr(e.target.checked)} />
+          Run on pull requests into <code>{env?.git_branch ?? "the branch"}</code>, in a schema of their own
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={onMerge} onChange={(e) => setOnMerge(e.target.checked)} />
+          Run on merges (pushes) to <code>{env?.git_branch ?? "the branch"}</code>
+        </label>
+        <span className="field__hint">
+          {onGitHub ? "Needs the GitHub webhook (Settings → GitHub). With the GitHub App, results also show as checks on the pull request."
+            : "This project's repository is not on GitHub, so these triggers will not fire."}
+        </span>
+      </fieldset>
       <div className="form-actions form-grid__wide">
         <button className="btn btn--primary" type="submit" disabled={busy}>{job ? "Save job" : "Create job"}</button>
         <button className="btn btn--ghost" type="button" onClick={onCancel}><X size={14} aria-hidden="true" />Cancel</button>
@@ -104,8 +125,18 @@ function JobForm({ projects, job, onDone, onCancel }: {
   );
 }
 
+function Triggers({ job }: { job: Job }) {
+  if (!job.run_on_pull_request && !job.run_on_merge) return null;
+  return (
+    <div className="trigger-tags">
+      {job.run_on_pull_request && <span className="pill" title={`Pull requests into ${job.git_branch}`}><GitPullRequest size={12} aria-hidden="true" /> PRs</span>}
+      {job.run_on_merge && <span className="pill" title={`Pushes to ${job.git_branch}`}><GitMerge size={12} aria-hidden="true" /> Merges</span>}
+    </div>
+  );
+}
+
 function Schedule({ job }: { job: Job }) {
-  if (!job.schedule_cron) return <span className="muted">Manual</span>;
+  if (!job.schedule_cron) return <span className="muted">{job.run_on_pull_request || job.run_on_merge ? "No schedule" : "Manual"}</span>;
   return (
     <div>
       <div>{describeCron(job.schedule_cron)}{job.schedule_timezone !== "UTC" && <span className="muted"> · {job.schedule_timezone}</span>}</div>
@@ -118,8 +149,9 @@ function Schedule({ job }: { job: Job }) {
 
 export function JobsPage() {
   const navigate = useNavigate();
-  const jobs = useLoad(() => api.jobs(), [], 10000, true);
-  const projects = useLoad(() => api.projects());
+  const { projects: allProjects, projectId, project } = useProject();
+  const jobs = useLoad(() => api.jobs(projectId), [projectId], 10000, true);
+  const projects = { data: allProjects && project ? [project] : allProjects };
   const [editing, setEditing] = useState<Job | "new" | null>(null);
   const [error, setError] = useState<unknown>(null);
   const act = (p: Promise<unknown>) => p.then(() => { setError(null); void jobs.reload(); }, setError);
@@ -137,7 +169,7 @@ export function JobsPage() {
         </button>
       </PageHeader>
       <p className="lead">
-        A job is a saved list of dbt commands for one environment. Run it now, on a schedule, or from CI with{" "}
+        A job is a saved list of dbt commands for one environment. Run it now, on a schedule, on pull requests and merges, or from CI with{" "}
         <code>POST /api/v1/runs {"{"}"project": …, "job": …{"}"}</code>.
       </p>
       {editing && projects.data && (
@@ -145,11 +177,11 @@ export function JobsPage() {
       )}
       <ErrorBanner error={jobs.error ?? error} />
       {jobs.data?.length === 0 ? (
-        <Empty>No jobs yet. Create one to run the same dbt commands again, or on a schedule.</Empty>
+        <Empty>{project ? `No jobs in ${project.name} yet.` : "No jobs yet."} Create one to run the same dbt commands again, on a schedule, or on pull requests.</Empty>
       ) : (
         <table className="table">
           <thead>
-            <tr><th>Job</th><th>Project / environment</th><th>Steps</th><th>Schedule</th><th>Last run</th><th /></tr>
+            <tr><th>Job</th><th>Project / environment</th><th>Steps</th><th>Triggers</th><th>Last run</th><th /></tr>
           </thead>
           <tbody>
             {jobs.data?.map((j) => (
@@ -169,6 +201,7 @@ export function JobsPage() {
                     )}
                     <Schedule job={j} />
                   </div>
+                  <Triggers job={j} />
                 </td>
                 <td className="nowrap">
                   {j.last_run ? (

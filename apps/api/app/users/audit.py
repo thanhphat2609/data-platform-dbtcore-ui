@@ -28,6 +28,7 @@ SPECIAL = {
     ("POST", "/studio/{project_id}/discard"): "studio.discard",
     ("POST", "/studio/{project_id}/pull"): "studio.pull",
     ("POST", "/studio/{project_id}/commands/{command_id}/cancel"): "studio.command_cancel",
+    ("POST", "/notification-channels/{channel_id}/test"): "notification_channel.test",
 }
 SKIP = {"/auth/login", "/auth/setup", "/github/webhook"}  # recorded by the routes themselves, or not ours
 # Saving files and trying queries in one's own working copy changes nothing others see: not audited.

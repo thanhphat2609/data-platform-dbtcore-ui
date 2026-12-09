@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { api, type Job, type JobInput, type Project } from "../../api";
 import { ErrorBanner, Field } from "../../components/ui";
 import { SCHEDULE_PRESETS, browserTimeZone } from "../../format";
+import type { Outcome } from "../../api-notifications";
+import { NotifyFields } from "./NotifyFields";
 import { TaskEditor, fromDrafts, toDrafts, type TaskDraft } from "./TaskEditor";
 
 const NEW_TASKS: TaskDraft[] = [
@@ -38,6 +40,8 @@ export function JobForm({
   const [enabled, setEnabled] = useState(job?.schedule_enabled ?? false);
   const [onPr, setOnPr] = useState(job?.run_on_pull_request ?? false);
   const [onMerge, setOnMerge] = useState(job?.run_on_merge ?? false);
+  const [notifyOn, setNotifyOn] = useState<Outcome[]>(job?.notify_on ?? ["failed"]);
+  const [channelIds, setChannelIds] = useState<string[]>(job?.notify_channel_ids ?? []);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
 
@@ -76,6 +80,8 @@ export function JobForm({
       schedule_enabled: enabled && !!cron.trim(),
       run_on_pull_request: onPr,
       run_on_merge: onMerge,
+      notify_on: notifyOn,
+      notify_channel_ids: channelIds,
     };
     try {
       if (job) await api.updateJob(job.id, { ...body, schedule_cron: body.schedule_cron ?? "" });
@@ -188,6 +194,14 @@ export function JobForm({
             : "This project's repository is not on GitHub, so these triggers will not fire."}
         </span>
       </fieldset>
+      <NotifyFields
+        on={notifyOn}
+        channelIds={channelIds}
+        onChange={(on, ids) => {
+          setNotifyOn(on);
+          setChannelIds(ids);
+        }}
+      />
       <div className="form-actions form-grid__wide">
         <button className="btn btn--primary" type="submit" disabled={busy}>
           {job ? "Save job" : "Create job"}

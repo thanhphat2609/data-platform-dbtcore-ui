@@ -30,6 +30,12 @@ An internal operations tool used for long sessions: **dense, calm, keyboard-frie
 - Visible keyboard focus on every interactive element; `prefers-reduced-motion` respected.
 - Contrast at least 4.5:1 for text; check at 375, 768, 1024 and 1440 px.
 
+## Our own rules
+
+- **Name**: the UI is called **Strata** (sidebar, sign-in, browser tab), from `apps/web/src/brand.ts` only. The repository and the `DBTUI_*` settings keep their names.
+- **Form rows line up**: fields side by side have their labels on one line and their boxes on one line, whatever the hint text below each. Form grids are top-aligned; every input, select and the buttons beside them are `--control-height` tall; a button beside fields (no label of its own) is pushed down by `--label-height` + the field gap. `make screenshots` checks every page and fails if a row's boxes start at different heights (`apps/web/scripts/alignment.mjs`).
+- **Table actions** stay on one line (`.cell-actions`).
+
 ## Generated reference (unedited)
 
 #### Design System: data-platform-dbtcore-ui

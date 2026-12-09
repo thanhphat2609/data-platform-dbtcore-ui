@@ -19,6 +19,26 @@ class DockerOptions:
     cpus: str = "1"
     memory: str = "2g"
     network: str = ""  # "" = Docker's default bridge network
+    hardened: bool = True  # read-only root, no capabilities, no privilege gain (see HARDENING)
+    pids: int = 512  # most processes (and threads) a container may start
+    tmp_size: str = "512m"  # the writable /tmp (HOME) of a hardened container
+
+
+def hardening_args(opts: DockerOptions) -> list[str]:
+    """What a dbt container may not do. dbt only writes in the mounted project folder and HOME (/tmp),
+    needs no Linux capabilities, and never needs to gain privileges (setuid binaries, sudo)."""
+    args = ["--pids-limit", str(opts.pids)]
+    if opts.hardened:
+        args += [
+            "--read-only",
+            "--tmpfs",
+            f"/tmp:rw,nosuid,nodev,size={opts.tmp_size}",
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+        ]
+    return args
 
 
 def build_docker_command(spec: RunSpec, opts: DockerOptions, user: str | None = None) -> list[str]:
@@ -47,6 +67,7 @@ def build_docker_command(spec: RunSpec, opts: DockerOptions, user: str | None = 
         opts.cpus,
         "--memory",
         opts.memory,
+        *hardening_args(opts),
         "-v",
         f"{spec.project_dir}:/workspace",
         "-v",

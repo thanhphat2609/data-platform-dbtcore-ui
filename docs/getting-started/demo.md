@@ -1,0 +1,78 @@
+# Demo in non-prod
+
+A tour of everything the project does, on the sample warehouse and the sample dbt project, in a codespace or on your machine. It takes about ten minutes. To set up the codespace itself, see [Develop in Codespaces](codespaces.md).
+
+## Start it
+
+```bash
+make up    # sample warehouse (Postgres on :5433)
+```
+
+```bash
+make api   # API on :8000, in its own terminal
+```
+
+```bash
+make web   # UI on :5173, in its own terminal
+```
+
+```bash
+make demo
+```
+
+`make demo` (`scripts/demo_data.py`) uses the API only, with the dev bootstrap token, and skips what already exists, so it is safe to run again. It creates:
+
+| What | Name |
+|---|---|
+| People | `admin@example.com`, `developer@example.com`, `viewer@example.com` (password printed at the end; set `DEMO_PASSWORD` to choose it) |
+| Connection | `warehouse-dev`: the sample warehouse |
+| Project | `jaffle-mini`: `examples/jaffle-mini` in this checkout, environments `qa` (schema `jaffle_qa`) and `prod` (`jaffle_prod`) on the current branch |
+| Notification channel | `data-alerts`: a webhook to a local port nobody listens on (set `DEMO_WEBHOOK_URL` to a real receiver) |
+| Jobs | `load-seeds` (daily 06:00 UTC), `transform` (a five-task DAG that runs after `load-seeds`), `qa-build`; the first two report failures to `data-alerts` |
+| A run | `load-seeds`, once; `transform` then starts on its own |
+
+The first run pulls the dbt image, so it takes a minute or two.
+
+## Tour
+
+Open port 5173 and sign in as **admin@example.com**.
+
+1. **Runs.** `load-seeds` and then `transform` (trigger *Upstream job*). Open `transform`: the task graph, each task's status and duration, the live log, and the model and test results.
+2. **Jobs.** Open `transform`: tasks with dependencies, retries and parallelism, *Run after jobs* `load-seeds`, and the **Notifications** section. **Run now** starts it; `load-seeds` shows its schedule and next run.
+3. **Lineage.** The models, seeds and tests of `jaffle-mini / prod` from the last run's artifacts. Click a model for its SQL, columns, tests and latest results.
+4. **Studio.** Create a branch from the current one, environment `qa`, schema `dbt_ana`. Open a model, **Preview** (Ctrl+Enter), edit, Ctrl+S, see **Changes**. In the **Terminal** tab: `dbt build`, then `dbt test -s stg_orders`.
+5. **Settings → Notifications.** **Test** on `data-alerts` shows the error a broken channel gives. Point a channel at a receiver you control (a Slack incoming webhook, or a request bin) and **Test** again.
+6. **Users** and **Audit log.** The three people and their roles; every change `make demo` made, by whom.
+7. **Settings → API tokens.** Create a viewer token limited to `jaffle-mini`: what CI or a Prometheus scraper would use.
+
+Then sign in as **viewer@example.com** (read only: no Run or Edit buttons, no Studio) and **developer@example.com** (can run and edit jobs and use the Studio, cannot manage connections or users).
+
+## From the command line
+
+```bash
+export H="Authorization: Bearer dev-token"
+```
+
+```bash
+curl -s localhost:8000/api/v1/runs -H "$H" -H "Content-Type: application/json" -d '{"project": "jaffle-mini", "job": "qa-build"}'
+```
+
+```bash
+curl -s localhost:8000/api/v1/metrics -H "$H"
+```
+
+```bash
+curl -s localhost:8000/api/v1/ready
+```
+
+The first starts a job by name (what CI or Airflow would do), the second shows the Prometheus metrics, the third the readiness check. All routes: `localhost:8000/docs`.
+
+## Make a run fail
+
+To see a failure end to end (red status, failed task, notification attempt in the API log, `dbtui_job_last_run_failed` at 1): in the Studio, break a model's SQL, commit it to a branch, point the `qa` environment at that branch in **Projects**, add `data-alerts` to `qa-build`'s notifications, and run `qa-build`. Point `qa` back afterwards.
+
+## Start again
+
+Stop the API, delete `apps/api/data/` (the SQLite database, logs and working copies), start it, and run `make demo`.
+
+For running it for real, see [Run in production](../operations/production.md).

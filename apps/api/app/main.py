@@ -1,7 +1,10 @@
 import logging
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import Depends, FastAPI
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from .api import (
     audit,
@@ -11,6 +14,8 @@ from .api import (
     github,
     jobs,
     lineage,
+    notifications,
+    ops,
     projects,
     runs,
     studio,
@@ -24,11 +29,14 @@ from .api.deps import new_id
 from .auth import require_auth
 from .config import Settings
 from .config import settings as default_settings
+from .connections.secrets import SecretBox
 from .db.session import make_engine, migrate, session_factory
 from .github.checks import CheckReporter
 from .github.client import GitHubApp
 from .jobs.dependencies import DependencyTrigger
 from .jobs.scheduler import Scheduler
+from .notifications.notifier import Notifier
+from .notifications.send import Sender
 from .runner.base import Runner
 from .runner.docker import DockerOptions, DockerRunner
 from .runs.manager import RunManager
@@ -53,6 +61,7 @@ def create_app(
     runner: Runner | None = None,
     scheduler: bool = True,
     github_app: GitHubApp | None = None,
+    notify_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     st = settings or default_settings
     _configure_logging()
@@ -67,12 +76,20 @@ def create_app(
         app.state.sessions = session_factory(engine)
         app.state.login_throttle = Throttle()
         # One runner per process: it tracks the runs it started.
-        run_with = runner or DockerRunner(DockerOptions(cpus=st.run_cpus, memory=st.run_memory, network=st.run_network))
+        options = DockerOptions(
+            cpus=st.run_cpus, memory=st.run_memory, network=st.run_network, hardened=st.run_hardened,
+            pids=st.run_pids_limit,
+        )  # fmt: skip
+        run_with = runner or DockerRunner(options)
         app.state.github = github_app or GitHubApp(st)
         app.state.manager = RunManager(st, run_with, app.state.sessions, github=app.state.github)
         app.state.studio = Studio(st, run_with, github=app.state.github)
         app.state.terminal = Terminal(st.logs_path, app.state.sessions, app.state.studio.dbt, st.studio_timeout_seconds)
         app.state.terminal.recover_interrupted()
+        app.state.notifier_sender = Sender(st, notify_transport)
+        notifier = Notifier(app.state.sessions, SecretBox(st.secret_key), app.state.notifier_sender, st.public_url)
+        app.state.notifier = notifier
+        app.state.manager.add_listener(notifier.sync)
         app.state.manager.add_listener(DependencyTrigger(app.state.sessions, app.state.manager, new_id))
         if app.state.github.configured:
             app.state.manager.add_listener(CheckReporter(app.state.github, app.state.sessions, st.public_url).sync)
@@ -89,14 +106,24 @@ def create_app(
             await app.state.manager.shutdown()
             engine.dispose()
 
-    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.7.0", lifespan=lifespan)
+    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.8.0", lifespan=lifespan)
     app.middleware("http")(audit_middleware)
 
     @app.get("/api/v1/health", tags=["health"])
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    routers = (connections, projects, environments, jobs, runs, lineage)
+    @app.get("/api/v1/ready", tags=["health"])
+    def ready() -> JSONResponse:
+        """Ready to serve: the app database answers. For load balancers and container health checks."""
+        try:
+            with app.state.sessions() as s:
+                s.execute(text("select 1"))
+        except Exception:  # any database error means not ready
+            return JSONResponse({"status": "database unavailable"}, status_code=503)
+        return JSONResponse({"status": "ok"})
+
+    routers = (connections, projects, environments, jobs, runs, lineage, notifications, ops)
     routers += (studio, studio_files, studio_terminal, tokens, users, audit)
     for module in routers:
         app.include_router(module.router, dependencies=[Depends(require_auth)])

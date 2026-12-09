@@ -24,6 +24,7 @@ import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { UsersPage } from "./pages/UsersPage";
 import { ProjectProvider, ProjectSwitcher } from "./project";
+import { PRODUCT_NAME } from "./brand";
 
 // The Studio carries the code editor: load it only when someone opens it.
 const StudioPage = lazy(() => import("./pages/StudioPage").then((m) => ({ default: m.StudioPage })));
@@ -64,7 +65,7 @@ function Shell() {
     <ProjectProvider>
       <div className="shell">
         <nav className="sidebar" aria-label="Main">
-          <div className="brand">data-platform</div>
+          <div className="brand">{PRODUCT_NAME}</div>
           <ProjectSwitcher />
           {NAV.filter((n) => can(n.role)).map(({ to, label, Icon, end }) => (
             <NavLink

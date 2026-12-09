@@ -12,7 +12,8 @@ apps/api/
   app/api/connections.py       /adapters, /connections (secrets write-only)
   app/api/projects.py          /projects (+ repository access, /check-access)
   app/api/environments.py      /projects/{id}/environments, /environments/{id}
-  app/api/jobs.py              /jobs: tasks (DAG), parallelism, run_after (other jobs), cron, GitHub triggers
+  app/api/jobs.py              /jobs: tasks (DAG), parallelism, run_after (other jobs), cron, GitHub triggers, notifications
+  app/api/job_schemas.py       TaskIn, JobIn, JobPatch, JobOut (with last run, notify_on, channel ids), job_out
   app/api/runs.py              /runs (job, or environment + tasks/steps), /runs/{id}, /cancel, /logs (SSE, ?task=)
   app/api/run_schemas.py       RunIn, RunOut (with per-task state), run_query
   app/api/lineage.py           /environments/{id}/lineage (+ /node?id=), /runs/{id}/results
@@ -24,6 +25,8 @@ apps/api/
   app/api/studio_files.py      /studio/{project}: files, file read/write/delete, move, compile, preview
   app/api/studio_terminal.py   /studio/{project}/commands: run, list, follow (SSE), cancel terminal commands
   app/api/studio_support.py    Studio route helpers: the person, project and workspace, dbt target; error mapping
+  app/api/notifications.py     /notification-channels (admins): list, add, edit, delete, test; URLs write-only (host shown)
+  app/api/ops.py               /metrics (Prometheus text); /ready lives in main.py (no token)
   app/api/github.py            /github (status) and /github/webhook (signed; no API token)
   app/artifacts/manifest.py    Manifest parsing (v10-v12): graph nodes, tests per node, columns, code
   app/artifacts/results.py     run_results.json parsing: status, timing, failures, message per node
@@ -34,8 +37,9 @@ apps/api/
   app/connections/adapters.py  Adapter field specs (postgres, redshift, snowflake), default images
   app/connections/secrets.py   SecretBox: Fernet encryption with DBTUI_SECRET_KEY
   app/connections/profiles.py  profiles.yml generation (secrets as env_var references)
-  app/db/models.py             Connection, Project, Environment, Job, JobDependency, Run, RunTask, ApiToken, User,
-                               UserSession, AuditEvent, StudioWorkspace, StudioCommand; UTCDateTime
+  app/db/models/                SQLAlchemy models, re-exported by __init__: base (Base, UTCDateTime), projects
+                               (Connection, Project, Environment), jobs (Job, JobDependency, Run, RunTask), users
+                               (ApiToken, User, UserSession, AuditEvent), studio, notifications
   app/git/access.py            Repository access: deploy keys, tokens, App; git env (no argv secrets); URL parsing
   app/git/project_access.py    Setting a project's repository access (API side); GitHub repo of a project
   app/github/client.py         GitHubApp: app JWT (RS256), installation tokens (cached), check runs
@@ -47,6 +51,7 @@ apps/api/
   app/jobs/dag.py              Task validation (keys, cycles, retries), topological order, steps -> chain
   app/jobs/dependencies.py     Jobs that run after jobs: cycle check, DependencyTrigger listener (atomic claim)
   app/runs/manager.py          RunManager: queue, per-job serialization, cancel, logs, listeners, outcome
+  app/runs/turns.py            JobTurns: runs of one job take turns (pull request runs apart)
   app/runs/logfile.py          follow_file: a log file's lines, then new ones while its writer is active
   app/runs/execution.py        prepare(): checkout + profiles.yml; run_container(): one dbt container
   app/runs/orchestrator.py     RunTasks: one run's tasks (retries, target/<task>, [task] log prefix, timeout)
@@ -67,8 +72,13 @@ apps/api/
   app/studio/terminal.py       Terminal: background commands, log files, cancel, restart recovery
   app/studio/events.py         Reads dbt --log-format json: compiled SQL, preview rows, errors
   app/runner/base.py           Runner protocol, RunSpec, RunResult, RunStatus
-  app/runner/docker.py         DockerRunner + build_docker_command (pure, unit-tested)
-  migrations/                  Alembic (render_as_batch for SQLite); 0004 = tasks, run_tasks, job_dependencies; 0005 = users; 0006 = studio workspaces; 0007 = studio commands
+  app/runner/docker.py         DockerRunner + build_docker_command (pure, unit-tested); hardening flags
+  app/notifications/message.py RunSummary: the text, Slack and webhook bodies of a finished run
+  app/notifications/send.py    Sender: Slack/webhook POST (httpx, no redirects), email (SMTP); NotifyError
+  app/notifications/notifier.py Notifier: RunManager listener, claims runs.notified_at once, never fails a run
+  app/notifications/store.py   Outcomes, a job's channels (set, list)
+  app/ops/metrics.py           Prometheus text: runs by status, per-job last result, duration, last success
+  migrations/                  Alembic (render_as_batch for SQLite); 0004 = tasks, run_tasks, job_dependencies; 0005 = users; 0006 = studio workspaces; 0007 = studio commands; 0008 = notification channels, jobs.notify_on, runs.notified_at
   tests/conftest.py            FakeRunner, temp git repos, settings (SQLite or DBTUI_TEST_DATABASE_URL), GitHub fixtures
   tests/github_support.py      Fake GitHub (httpx.MockTransport), signed webhook delivery, helpers
   tests/test_jobs.py           Jobs, steps, scheduler ticks, API tokens, UTC timestamps
@@ -85,38 +95,47 @@ apps/api/
   tests/fixtures/              manifest.json and run_results.json from dbt 1.9 (jaffle-mini)
   tests/test_github_webhooks.py Webhooks (PRs, merges, forks), check runs against a fake GitHub
   tests/test_repo_access.py    Deploy keys, tokens, GitHub App access, check-access
+  tests/test_notifications.py  Channels API, job notify settings, once-per-run sends (fake HTTP + SMTP)
+  tests/test_ops.py            /ready without a token, /metrics content
   tests/test_migrations.py     Upgrade a database holding data, then downgrade
   tests/test_docker_runner.py  DockerRunner against a fake docker CLI
   tests/test_docker_e2e.py     Real dbt in Docker (opt-in: pytest -m docker)
 apps/web/
+  src/brand.ts                 PRODUCT_NAME (Strata): the UI's name, in one place
   src/App.tsx                  Router and shell (sidebar nav, project switcher)
   src/auth.tsx                 AuthProvider (sign-in gate), useAuth, <Can role> to hide actions
   src/api-studio.ts            Studio API + types
   src/logstream.ts             followEvents / followLogs: SSE logs of runs and terminal commands
   src/api-access.ts            Sign-in, users, tokens and audit API + types
   src/project.tsx              Selected project (localStorage); Runs, Jobs and Projects show only it
-  src/api.ts                   Typed API client, token storage, SSE log reader
+  src/api.ts                   Typed API client, token storage (types re-exported from types.ts)
+  src/types.ts                 Core API types: runs, jobs, tasks, projects, environments, connections
+  src/api-notifications.ts     Notification channels API + types, outcomes
   src/types-lineage.ts         Types of the lineage and results API
   src/format.ts                Durations, relative times, steps parsing, schedule presets, trigger labels, GitHub links
   src/pages/                   RunsPage, RunDetailPage (task graph, log per task), JobsPage, LineagePage, ProjectsPage, ...
-  src/pages/settings/          Account (password), ApiTokens (role, project), GitHubApp
+  src/pages/settings/          Account (password), Notifications (channels, test), ApiTokens (role, project), GitHubApp
   src/pages/SignInPage.tsx     Sign in, or create the first admin with a bootstrap token
   src/pages/UsersPage.tsx      Users (admins); AuditPage.tsx: audit log (admins)
   src/pages/StudioPage.tsx     Studio: branch, file tree, editor, results and changes (loaded on demand)
-  src/pages/studio/            BranchForm, FileTree, CodeEditor (CodeMirror), EditorBar, OutputPanel, TerminalPanel, ChangesPanel
+  src/pages/studio/            BranchForm, FileTree, CodeEditor (CodeMirror), EditorBar, OutputPanel, TerminalPanel, ChangesPanel, BottomPanel (tabs)
   src/pages/lineage/           select.ts (dbt-like selectors), NodePanel (tests, columns, code, history, build)
   src/pages/runs/              RunResults (results table of a finished run)
-  src/pages/jobs/              JobForm, TaskEditor (tasks + live graph), JobCells (schedule, triggers)
+  src/pages/jobs/              JobForm, TaskEditor (tasks + live graph), JobCells (schedule, triggers), NotifyFields
   src/pages/projects/          NewProjectForm, RepoAccess, AccessFields, EnvironmentForm
   src/components/              StatusBadge, ResultBadge (dbt statuses), AnsiLine, DagGraph (tasks/jobs/lineage), ui.tsx
   src/styles/tokens.css        Design tokens (light + dark + run-status + log colors)
   src/styles/*.css             base, controls, content, features, orchestration, lineage, access, studio: styles that consume the tokens
-  scripts/screenshots.mjs      Captures docs/images/ui-*-{light,dark}.png (make screenshots)
+  scripts/screenshots.mjs      Captures docs/images/ui-*-{light,dark}.png (make screenshots); fails on misaligned form rows
+  scripts/alignment.mjs        The form-row alignment check used by screenshots.mjs
   Caddyfile                    Serves the built SPA in the web image
 scripts/check_structure.py     Line length (120) and file size limits (300 app / 400 tests), run in CI
+scripts/demo_data.py          make demo: sample people, connection, project, jobs, channel, a run (through the API)
 examples/jaffle-mini/          Tiny dbt project (seeds, 3 models, 7 tests) for e2e and dev
 infrastructure/
   non-prod/                    docker-compose (sample warehouse; app DB is SQLite), post-create script
   prod/                        docker-compose (Caddy, web, api, Postgres), Caddyfile, deploy scripts
+  prod/scripts/backup.sh       pg_dump + run data archive + SHA256SUMS, prunes old; restore.sh checks and restores
+  prod/systemd/                dbtui-backup.service + .timer (daily)
 .devcontainer/                 Codespaces definition
 docs/images/                   UI screenshots (generated; do not edit by hand)

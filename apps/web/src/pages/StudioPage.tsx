@@ -7,12 +7,12 @@ import { useAuth } from "../auth";
 import { Empty, ErrorBanner, PageHeader, useLoad } from "../components/ui";
 import { useProject } from "../project";
 import { BranchForm } from "./studio/BranchForm";
+import { BottomPanel, type Tab } from "./studio/BottomPanel";
 import { ChangesPanel } from "./studio/ChangesPanel";
 import { CodeEditor } from "./studio/CodeEditor";
 import { EditorBar } from "./studio/EditorBar";
 import { FileTree } from "./studio/FileTree";
 import { OutputPanel, type Action } from "./studio/OutputPanel";
-import { TerminalPanel } from "./studio/TerminalPanel";
 
 const SCRATCH = ""; // the path of the scratch query, which is not a file
 const scratchKey = (projectId: string) => `dbtui.studio.scratch.${projectId}`;
@@ -31,7 +31,7 @@ export function StudioPage() {
   const [output, setOutput] = useState<DbtOutput | null>(null);
   const [action, setAction] = useState<Action>("preview");
   const [running, setRunning] = useState(false);
-  const [tab, setTab] = useState<"output" | "terminal" | "changes">("output");
+  const [tab, setTab] = useState<Tab>("output");
   const [switching, setSwitching] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const w = ws.data;
@@ -243,25 +243,15 @@ export function StudioPage() {
               onPreview={() => void runDbt("preview")}
               label={path ? `Editor: ${path}` : "Editor: scratch query"}
             />
-            <div className="studio__bottom">
-              <div className="segmented" role="group" aria-label="Panel">
-                <button type="button" aria-pressed={tab === "output"} onClick={() => setTab("output")}>
-                  Results
-                </button>
-                <button type="button" aria-pressed={tab === "terminal"} onClick={() => setTab("terminal")}>
-                  Terminal
-                </button>
-                <button type="button" aria-pressed={tab === "changes"} onClick={() => setTab("changes")}>
-                  Changes{changes.size ? ` (${changes.size})` : ""}
-                </button>
-              </div>
-              {/* Always mounted, so a command's output keeps streaming while another tab is shown. */}
-              <div className="studio__tab" hidden={tab !== "terminal"}>
-                <TerminalPanel client={client} path={path} branch={w!.branch ?? ""} schema={w!.dev_schema} />
-              </div>
-              {tab === "output" ? (
-                <OutputPanel output={output} running={running} action={action} />
-              ) : tab === "terminal" ? null : (
+            <BottomPanel
+              tab={tab}
+              onTab={setTab}
+              ws={w!}
+              client={client}
+              path={path}
+              changeCount={changes.size}
+              results={<OutputPanel output={output} running={running} action={action} />}
+              changes={
                 <ChangesPanel
                   ws={w!}
                   client={client}
@@ -272,8 +262,8 @@ export function StudioPage() {
                       client.read(path).then((f) => (setText(f.content), setSaved(f.content)), showScratch);
                   }}
                 />
-              )}
-            </div>
+              }
+            />
           </section>
         </div>
       )}

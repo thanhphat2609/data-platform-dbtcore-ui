@@ -10,6 +10,7 @@
 // - a Chromium: npx playwright install chromium (or set CHROMIUM_PATH to an existing binary).
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
+import { misalignedRows } from "./alignment.mjs";
 
 const outDir = process.argv[2] ?? "../../docs/images";
 const url = "http://127.0.0.1:4173";
@@ -69,6 +70,7 @@ try {
       { name: "studio-terminal", path: "/studio", ready: ".studio, .studio-open", studio: true, terminal: true },
     );
   }
+  const misaligned = [];
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   for (const scheme of ["light", "dark"]) {
     const context = await browser.newContext({
@@ -98,6 +100,7 @@ try {
         await page.locator(".node-panel").waitFor({ timeout: 15000 });
       }
       await page.waitForTimeout(400);
+      for (const row of await misalignedRows(page)) misaligned.push({ page: p.name, ...row });
       const file = `${outDir}/ui-${p.name}-${scheme}.png`;
       await page.screenshot({ path: file });
       console.log(`wrote ${file}`);
@@ -105,6 +108,10 @@ try {
     await context.close();
   }
   await browser.close();
+  if (misaligned.length) {
+    console.error("Form boxes not on one line:", JSON.stringify(misaligned, null, 1));
+    process.exitCode = 1;
+  }
 } finally {
   server.kill();
 }

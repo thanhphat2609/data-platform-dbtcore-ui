@@ -44,5 +44,6 @@ nav:
       - "0007 GitHub integration": adr/0007-github-integration.md
       - "0008 Task DAGs and job dependencies": adr/0008-task-dags-and-job-dependencies.md
       - "0009 Lineage from run artifacts": adr/0009-lineage-from-run-artifacts.md
+      - "0010 Users, roles and audit": adr/0010-users-roles-and-audit.md
   - Research: research/reference-projects.md
   - Roadmap: roadmap.md

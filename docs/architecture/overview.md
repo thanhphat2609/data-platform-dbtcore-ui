@@ -7,7 +7,8 @@ flowchart LR
   gh([GitHub]) -->|"webhooks: pull_request, push<br/>signed with the webhook secret"| caddy
   caddy --> web["web<br/>React + Vite"]
   caddy --> api["api<br/>FastAPI"]
-  api --> db[("App database<br/>connections and repo credentials (encrypted),<br/>projects, environments, jobs + task DAGs,<br/>runs + task state, token hashes<br/>SQLite: dev · PostgreSQL: prod")]
+  api --> authz["Sign-in and roles<br/>session cookies, API tokens,<br/>one role table, audit log"]
+  api --> db[("App database<br/>connections and repo credentials (encrypted),<br/>projects, environments, jobs + task DAGs,<br/>runs + task state, users, session and token hashes,<br/>audit log<br/>SQLite: dev · PostgreSQL: prod")]
   api --> hooks["GitHub webhooks<br/>PR and merge triggers<br/>forks skipped"]
   hooks -->|"PR / merge runs"| mgr
   sched["Scheduler<br/>cron per job, atomic claim"] -->|"due jobs"| mgr
@@ -39,6 +40,9 @@ erDiagram
   JOB |o--o{ RUN : started
   JOB ||--o{ JOB_DEPENDENCY : "runs after"
   RUN ||--o{ RUN_TASK : has
+  USER ||--o{ USER_SESSION : "signed in"
+  USER ||--o{ API_TOKEN : owns
+  PROJECT |o--o{ API_TOKEN : "limits"
   CONNECTION {
     string name
     string adapter
@@ -71,6 +75,23 @@ erDiagram
     bool run_on_pull_request
     bool run_on_merge
   }
+  USER {
+    string email
+    string name
+    string role
+    string password_hash
+    datetime disabled_at
+  }
+  USER_SESSION {
+    string token_hash
+    datetime expires_at
+  }
+  AUDIT_EVENT {
+    datetime at
+    string actor_name
+    string action
+    string target_id
+  }
   JOB_DEPENDENCY {
     string job_id
     string upstream_job_id
@@ -80,6 +101,7 @@ erDiagram
     string status
     string trigger
     string triggered_by_run_id
+    string created_by
     int max_parallel
     string git_sha
     string requested_sha
@@ -100,6 +122,8 @@ erDiagram
     string name
     string token_hash
     string prefix
+    string role
+    string project_id
     datetime last_used_at
     datetime revoked_at
   }
@@ -125,6 +149,7 @@ All timestamps are stored and returned in UTC with an offset (`UTCDateTime`), on
 | RunManager | asyncio, in the API process | Queue with a concurrency limit, one run per job at a time, clone, `profiles.yml`, log files |
 | Task DAG executor | asyncio (`dag_executor`, `orchestrator`) | Tasks in dependency order and in parallel, retries, `upstream_failed`, timeout, cancel, artifacts |
 | Job dependencies | RunManager listener | Starts jobs whose upstream jobs have all succeeded; claimed atomically across processes |
+| Sign-in and roles | `app/auth.py`, `app/users` | Sessions and API tokens, one role table per route, project-scoped tokens, audit log. See [ADR 0010](../adr/0010-users-roles-and-audit.md) |
 | Lineage and results | `app/artifacts` | Parses kept `manifest.json` and `run_results.json` (cached); lineage, node details, run results |
 | Scheduler | asyncio, in the API process | Starts due jobs from their cron schedules. See [ADR 0006](../adr/0006-in-process-scheduler.md) |
 | GitHub | webhook route, `GitHubApp` client, `CheckReporter` | Pull request and merge triggers, check runs, App installation tokens. See [ADR 0007](../adr/0007-github-integration.md) |
@@ -137,4 +162,5 @@ All timestamps are stored and returned in UTC with an offset (`UTCDateTime`), on
 - **API-first.** The UI uses the same endpoints that CI and scripts use.
 - **Runs are isolated.** Each run is its own container with a pinned dbt version and its own resource limits.
 - **Execution is behind an interface.** See [The Runner](runner.md).
+- **Closed by default.** Every route needs a role; a new write route is admin-only until the policy table says otherwise.
 - **Secrets never appear in argv or logs.** Warehouse credentials are passed to containers by name only; git credentials reach git through its environment and a temporary key file.

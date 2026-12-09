@@ -11,7 +11,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
-from ..auth import require_token
+from ..auth import require_auth
 from ..github.client import GitHubError
 from ..github.webhooks import Outcome, handle_pull_request, handle_push, verify_signature
 from .deps import new_id
@@ -36,7 +36,7 @@ class GitHubStatus(BaseModel):
     error: str | None = None
 
 
-@router.get("/github", response_model=GitHubStatus, dependencies=[Depends(require_token)])
+@router.get("/github", response_model=GitHubStatus, dependencies=[Depends(require_auth)])
 async def github_status(request: Request, check: bool = False) -> GitHubStatus:
     """GitHub App configuration. With check=true, also call GitHub to confirm the key works."""
     st, gh = request.app.state.settings, request.app.state.github

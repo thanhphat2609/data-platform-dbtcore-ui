@@ -7,7 +7,10 @@ Job          saved dbt tasks (a DAG) for one environment, on a schedule, GitHub 
 JobDependency  "run this job after those jobs succeed" (edges between jobs)
 Run          one execution of a job's tasks in one environment (from a job or ad hoc)
 RunTask      one task of a run: its command, dependencies and outcome
-ApiToken     an API token created in the UI (only its SHA-256 hash is stored)
+ApiToken     an API token created in the UI (only its SHA-256 hash is stored), with a role and optional project
+User         someone who signs in: email, scrypt password hash, role (viewer, developer, admin)
+UserSession  a signed-in browser (only the SHA-256 hash of its cookie is stored)
+AuditEvent   who did what: every change made through the API, sign-ins and failed sign-ins
 """
 
 from datetime import UTC, datetime
@@ -141,6 +144,7 @@ class Run(Base):
     status: Mapped[str] = mapped_column(String(20), index=True)
     # "api", "ui", "schedule", "pull_request", "merge" or "dependency"
     trigger: Mapped[str] = mapped_column(String(20))
+    created_by: Mapped[str | None] = mapped_column(String(200), nullable=True)  # who started it (user or token)
     triggered_by_run_id: Mapped[str | None] = mapped_column(String(32), nullable=True)  # upstream run
     max_parallel: Mapped[int] = mapped_column(Integer, default=1)
     git_branch: Mapped[str] = mapped_column(String(200))  # as configured when the run started
@@ -191,3 +195,45 @@ class ApiToken(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     last_used_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    # Owner (None: created before users existed). The token acts with the lower of its role and the owner's.
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=True)
+    role: Mapped[str] = mapped_column(String(16), default="admin")
+    # Limited to one project: it sees and runs only that project's jobs, runs and lineage.
+    project_id: Mapped[str | None] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), nullable=True)
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    email: Mapped[str] = mapped_column(String(254), unique=True)  # stored lower-case
+    name: Mapped[str] = mapped_column(String(100))
+    role: Mapped[str] = mapped_column(String(16))  # viewer | developer | admin
+    password_hash: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    last_login_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    disabled_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class UserSession(Base):
+    __tablename__ = "user_sessions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    last_seen_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+
+
+class AuditEvent(Base):
+    __tablename__ = "audit_events"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)
+    actor_kind: Mapped[str] = mapped_column(String(16))  # user | token | bootstrap | anonymous
+    actor_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    actor_name: Mapped[str] = mapped_column(String(200))
+    action: Mapped[str] = mapped_column(String(100))  # e.g. "run.create", "job.update", "auth.login"
+    target_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)

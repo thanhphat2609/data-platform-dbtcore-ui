@@ -15,8 +15,7 @@
     "DBTUI_API_TOKENS": "dev-token",
     "DBTUI_ALLOW_LOCAL_REPOS": "true",
     "DBTUI_RUN_NETWORK": "host",
-    "DBTUI_SECRET_KEY": "ZGV2LW9ubHktbm90LWEtc2VjcmV0LWtleS0wMDAwMDA=",
-    "VITE_DEV_API_TOKEN": "dev-token"
+    "DBTUI_SECRET_KEY": "ZGV2LW9ubHktbm90LWEtc2VjcmV0LWtleS0wMDAwMDA="
   },
   "customizations": { "vscode": { "extensions": ["ms-python.python", "charliermarsh.ruff", "dbaeumer.vscode-eslint"] } }
 }

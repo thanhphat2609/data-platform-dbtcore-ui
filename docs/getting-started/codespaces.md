@@ -73,9 +73,11 @@ curl -s localhost:8000/api/v1/runs -H "$H" -H "Content-Type: application/json" \
   -d '{"project": "jaffle-mini", "job": "nightly-qa"}'
 ```
 
-## API tokens
+## Sign in and API tokens
 
-`dev-token` is a bootstrap token from `DBTUI_API_TOKENS`. For anything else, create a named token in **Settings → API tokens** (or `POST /api/v1/tokens`). It is shown once; only its hash is stored, and you can revoke it there.
+The first time you open the UI it asks you to create the first admin. Give it the bootstrap token `dev-token` (from `DBTUI_API_TOKENS`), your name, an email and a password of 12 characters or more. Add more people under **Users**.
+
+`dev-token` also works as an API token, with admin rights, as in the `curl` examples above. For anything else, create a named token in **Settings → API tokens** (or `POST /api/v1/tokens`): it gets at most your role, can be limited to one project, is shown once (only its hash is stored), and can be revoked there.
 
 The first run pulls the dbt image (`ghcr.io/dbt-labs/dbt-postgres`), so it takes longer. Run containers use the host network in dev (`DBTUI_RUN_NETWORK=host`) so they can reach the warehouse on `127.0.0.1`.
 

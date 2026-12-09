@@ -75,6 +75,7 @@ class RunOut(BaseModel):
     max_parallel: int
     trigger: str
     triggered_by_run_id: str | None
+    created_by: str | None  # the user or API token that started it (None: schedule, GitHub, upstream job)
     git_branch: str
     git_sha: str | None
     pull_request: int | None
@@ -127,6 +128,7 @@ def run_out(run: Run, env: Environment, project: Project, job_name: str | None, 
         max_parallel=run.max_parallel,
         trigger=run.trigger,
         triggered_by_run_id=run.triggered_by_run_id,
+        created_by=run.created_by,
         git_branch=run.git_branch,
         git_sha=run.git_sha or run.requested_sha,
         pull_request=run.pull_request,

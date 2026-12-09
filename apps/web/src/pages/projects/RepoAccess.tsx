@@ -1,3 +1,4 @@
+import { Can } from "../../auth";
 import { CheckCircle2, Copy, KeyRound, Pencil, PlugZap, RefreshCw, X, XCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, type AccessCheck, type GitAuth, type Project, type ProjectPatch } from "../../api";
@@ -94,19 +95,23 @@ export function RepoAccess({ project, onChanged }: { project: Project; onChanged
         </span>
         {project.github_repo && <span className="muted small">GitHub · {project.github_repo}</span>}
         <div className="toolbar__actions">
-          <button className="btn btn--secondary" type="button" onClick={() => void check()} disabled={checking}>
-            <PlugZap size={14} aria-hidden="true" />
-            {checking ? "Checking…" : "Check access"}
-          </button>
-          <button
-            className="btn btn--ghost"
-            type="button"
-            onClick={() => setEditing((v) => !v)}
-            aria-expanded={editing}
-          >
-            <Pencil size={14} aria-hidden="true" />
-            Edit
-          </button>
+          <Can role="admin">
+            <button className="btn btn--secondary" type="button" onClick={() => void check()} disabled={checking}>
+              <PlugZap size={14} aria-hidden="true" />
+              {checking ? "Checking…" : "Check access"}
+            </button>
+          </Can>
+          <Can role="admin">
+            <button
+              className="btn btn--ghost"
+              type="button"
+              onClick={() => setEditing((v) => !v)}
+              aria-expanded={editing}
+            >
+              <Pencil size={14} aria-hidden="true" />
+              Edit
+            </button>
+          </Can>
         </div>
       </div>
       {result && (
@@ -129,18 +134,22 @@ export function RepoAccess({ project, onChanged }: { project: Project; onChanged
           </p>
           <div className="reveal">
             <code className="mono">{project.git_public_key}</code>
-            <button
-              className="btn btn--secondary"
-              type="button"
-              onClick={() => navigator.clipboard.writeText(project.git_public_key!).then(() => setCopied(true))}
-            >
-              <Copy size={14} aria-hidden="true" />
-              {copied ? "Copied" : "Copy"}
-            </button>
-            <button className="btn btn--ghost" type="button" onClick={() => void regenerate()}>
-              <RefreshCw size={14} aria-hidden="true" />
-              New key
-            </button>
+            <Can role="admin">
+              <button
+                className="btn btn--secondary"
+                type="button"
+                onClick={() => navigator.clipboard.writeText(project.git_public_key!).then(() => setCopied(true))}
+              >
+                <Copy size={14} aria-hidden="true" />
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </Can>
+            <Can role="admin">
+              <button className="btn btn--ghost" type="button" onClick={() => void regenerate()}>
+                <RefreshCw size={14} aria-hidden="true" />
+                New key
+              </button>
+            </Can>
           </div>
         </div>
       )}

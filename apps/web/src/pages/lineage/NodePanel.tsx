@@ -1,3 +1,4 @@
+import { useAuth } from "../../auth";
 import { Play, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -22,6 +23,7 @@ export function NodePanel({
   onRun: (selector: string) => void;
   onClose: () => void;
 }) {
+  const { can } = useAuth();
   const detail = useLoad(() => api.lineageNode(envId, nodeId), [envId, nodeId]);
   const [compiled, setCompiled] = useState(false);
   const d = detail.data;
@@ -51,7 +53,7 @@ export function NodePanel({
           )}
         </div>
         <div className="node-panel__actions">
-          {d && ["model", "seed", "snapshot"].includes(d.node.resource_type) && (
+          {can("developer") && d && ["model", "seed", "snapshot"].includes(d.node.resource_type) && (
             <>
               <button className="btn btn--secondary" type="button" onClick={() => onRun(d.node.name)}>
                 <Play size={14} aria-hidden="true" /> Build

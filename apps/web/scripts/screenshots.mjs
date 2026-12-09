@@ -4,16 +4,18 @@
 // Needs:
 // - the API running on :8000 (or DBTUI_API_URL) with some data: a connection, a project with
 //   environments, a few jobs and runs, and an API token. See docs/getting-started/codespaces.md for sample data.
-// - an API token: DBTUI_API_TOKEN, else VITE_DEV_API_TOKEN (set in Codespaces).
+// - an API token: DBTUI_API_TOKEN, else the first of DBTUI_API_TOKENS (set in Codespaces), to find a run to show.
+// - an admin to sign in as: DBTUI_UI_EMAIL and DBTUI_UI_PASSWORD (environment, never arguments).
+//   Without them the browser uses the API token instead (no user menu, no sign-in page).
 // - a Chromium: npx playwright install chromium (or set CHROMIUM_PATH to an existing binary).
 import { spawn } from "node:child_process";
 import { chromium } from "playwright";
 
 const outDir = process.argv[2] ?? "../../docs/images";
 const url = "http://127.0.0.1:4173";
-const token = process.env.DBTUI_API_TOKEN ?? process.env.VITE_DEV_API_TOKEN ?? "";
+const token = process.env.DBTUI_API_TOKEN ?? (process.env.DBTUI_API_TOKENS ?? "").split(",")[0].trim();
 if (!token) {
-  console.error("Set DBTUI_API_TOKEN (or VITE_DEV_API_TOKEN) to an API token.");
+  console.error("Set DBTUI_API_TOKEN (or DBTUI_API_TOKENS) to an API token.");
   process.exit(1);
 }
 
@@ -55,6 +57,11 @@ try {
     { name: "connections", path: "/connections", ready: "text=encrypted" },
     { name: "settings", path: "/settings", ready: "text=API tokens" },
   ];
+  const email = process.env.DBTUI_UI_EMAIL;
+  const password = process.env.DBTUI_UI_PASSWORD;
+  if (email && password) {
+    pages.push({ name: "users", path: "/users", ready: "table" }, { name: "audit", path: "/audit", ready: "table" });
+  }
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   for (const scheme of ["light", "dark"]) {
     const context = await browser.newContext({
@@ -62,8 +69,17 @@ try {
       deviceScaleFactor: 2,
       colorScheme: scheme,
     });
-    await context.addInitScript((t) => localStorage.setItem("dbtui.apiToken", t), token);
     const page = await context.newPage();
+    if (email && password) {
+      await page.goto(url + "/", { waitUntil: "networkidle" });
+      await page.getByRole("heading", { name: "Sign in" }).waitFor({ timeout: 15000 });
+      await page.screenshot({ path: `${outDir}/ui-signin-${scheme}.png` });
+      console.log(`wrote ${outDir}/ui-signin-${scheme}.png`);
+      const res = await context.request.post(`${url}/api/v1/auth/login`, { data: { email, password } });
+      if (!res.ok()) throw new Error(`sign-in as ${email}: ${res.status()}`);
+    } else {
+      await context.addInitScript((t) => localStorage.setItem("dbtui.apiToken", t), token);
+    }
     for (const p of pages) {
       await page.goto(url + p.path, { waitUntil: "networkidle" });
       await page.locator(p.ready).first().waitFor({ timeout: 15000 });

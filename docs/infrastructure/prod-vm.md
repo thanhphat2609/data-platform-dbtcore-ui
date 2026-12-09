@@ -36,9 +36,11 @@ Back up:
 
 Not automated yet.
 
-## API tokens
+## Users and API tokens
 
-`DBTUI_API_TOKENS` in `.env` are bootstrap tokens: use one to sign in to the UI the first time, then create named tokens in **Settings → API tokens** for CI, Airflow and people, and revoke them there. Keep the bootstrap token in the secret manager, not in day-to-day use.
+Open the UI after the first deploy: it asks you to create the first admin, and for one of the bootstrap tokens in `DBTUI_API_TOKENS` to prove you run the server. Then add people in **Users** (viewer, developer or admin) and have CI and Airflow use named tokens from **Settings → API tokens**, limited to one project where they can be. The bootstrap tokens keep admin rights without a user: keep them in the secret manager, not in day-to-day use. Everything changed through the API, and every sign-in, is in **Audit log**. See [ADR 0010](../adr/0010-users-roles-and-audit.md).
+
+Sessions last `DBTUI_SESSION_HOURS` (default 168, one week). The session cookie is HTTPS-only when `DBTUI_PUBLIC_URL` starts with `https://` (set from `DOMAIN`), or with `DBTUI_COOKIE_SECURE=true`.
 
 ## Schedules
 

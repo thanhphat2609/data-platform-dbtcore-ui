@@ -28,6 +28,10 @@ services:
       DBTUI_WORKSPACE_DIR: /var/lib/dbtui/workspaces
       DBTUI_DBT_IMAGES: ${DBTUI_DBT_IMAGES:-}
       DBTUI_MAX_CONCURRENT_RUNS: ${DBTUI_MAX_CONCURRENT_RUNS:-2}
+      DBTUI_SESSION_HOURS: ${DBTUI_SESSION_HOURS:-168}
+      # The API is reached only through Caddy (no published port), so trust the client address
+      # Caddy forwards: sign-in throttling and the audit log then see real addresses, not Caddy's.
+      FORWARDED_ALLOW_IPS: "*"
       # GitHub (optional): see docs/infrastructure/github.md
       DBTUI_PUBLIC_URL: https://${DOMAIN}
       DBTUI_GITHUB_WEBHOOK_SECRET: ${DBTUI_GITHUB_WEBHOOK_SECRET:-}

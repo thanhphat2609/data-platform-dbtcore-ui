@@ -1,3 +1,4 @@
+import { Can } from "../auth";
 import { FileSearch, Play } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -97,15 +98,17 @@ export function LineagePage() {
             }}
           />
         </Field>
-        <button
-          className="btn btn--primary"
-          type="button"
-          disabled={!envId || !l?.run_id}
-          onClick={() => run(selector)}
-        >
-          <Play size={14} aria-hidden="true" />
-          {selector.trim() ? "Build selection" : "Build all"}
-        </button>
+        <Can role="developer">
+          <button
+            className="btn btn--primary"
+            type="button"
+            disabled={!envId || !l?.run_id}
+            onClick={() => run(selector)}
+          >
+            <Play size={14} aria-hidden="true" />
+            {selector.trim() ? "Build selection" : "Build all"}
+          </button>
+        </Can>
       </div>
       <ErrorBanner error={lineage.error ?? error} />
       {envs.length === 0 && (
@@ -116,9 +119,11 @@ export function LineagePage() {
       {l && !l.run_id && (
         <Empty>
           No dbt artifacts for this environment yet. Any run writes them;{" "}
-          <button className="btn btn--secondary" type="button" onClick={parse}>
-            <FileSearch size={14} aria-hidden="true" /> Parse the project
-          </button>{" "}
+          <Can role="developer">
+            <button className="btn btn--secondary" type="button" onClick={parse}>
+              <FileSearch size={14} aria-hidden="true" /> Parse the project
+            </button>{" "}
+          </Can>
           takes a few seconds and touches no data.
         </Empty>
       )}

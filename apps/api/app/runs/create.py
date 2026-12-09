@@ -36,6 +36,7 @@ def new_run(
     target_schema: str | None = None,
     github_repo: str | None = None,
     triggered_by_run_id: str | None = None,
+    created_by: str | None = None,
 ) -> Run:
     """Add a queued run and its tasks (validated, see app/jobs/dag.py). The caller commits and submits it.
 
@@ -50,6 +51,7 @@ def new_run(
         status=RunStatus.QUEUED,
         trigger=trigger,
         triggered_by_run_id=triggered_by_run_id,
+        created_by=created_by,
         max_parallel=max_parallel,
         git_branch=env.git_branch,
         requested_sha=sha,

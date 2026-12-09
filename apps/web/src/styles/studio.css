@@ -1,0 +1,223 @@
+/* The Studio: file tree, editor, results and changes. Colors come from tokens.css. */
+.studio {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) 1fr;
+  gap: var(--space-md);
+  height: calc(100vh - 210px);
+  min-height: 520px;
+}
+.studio > .card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.studio__pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--color-border);
+  min-height: 44px;
+}
+.studio__path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio__pane-head .form-actions {
+  flex: none;
+}
+.studio__bottom > * {
+  flex-shrink: 0;
+}
+.studio__files .tree {
+  overflow: auto;
+  flex: 1;
+}
+.studio__scratch {
+  border-bottom: 1px solid var(--color-border);
+}
+.studio-editor {
+  flex: 1 1 55%;
+  min-height: 200px;
+  overflow: hidden;
+}
+.studio__bottom {
+  flex: 1 1 45%;
+  min-height: 140px;
+  overflow: auto;
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.studio-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.studio-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  margin-bottom: var(--space-md);
+}
+.studio-open h2 {
+  margin: 0;
+  font-size: 16px;
+}
+.studio-open__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-md);
+}
+
+/* File tree */
+.tree,
+.tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tree__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px var(--space-sm);
+  color: var(--color-foreground);
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.tree__row:hover {
+  background: var(--color-muted);
+}
+.tree__row:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+.tree__row--active {
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  font-weight: 500;
+}
+.tree__spacer {
+  width: 14px;
+  flex: none;
+}
+.tree__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tree__dot {
+  width: 6px;
+  height: 6px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+.tree__change {
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  font: 600 11px/1.5 var(--font-heading);
+  color: var(--color-on-primary);
+}
+.tree__change--added {
+  background: var(--status-success);
+}
+.tree__change--modified,
+.tree__change--renamed {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.tree__change--deleted {
+  background: var(--status-failed);
+  color: var(--color-on-destructive);
+}
+
+/* Results and changes */
+.studio-output__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.studio-output__table {
+  overflow: auto;
+}
+.studio-output__table td {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio-output__errors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.studio-output__sql,
+.studio-diff {
+  max-height: none;
+}
+.studio-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+.studio-changes__list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.studio-changes__list .tree__change {
+  margin-left: 0;
+  min-width: 70px;
+  text-align: center;
+}
+.studio-commit {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+.studio-commit .field {
+  flex: 1 1 280px;
+}
+.studio-diff__add {
+  color: var(--ansi-green);
+}
+.studio-diff__del {
+  color: var(--ansi-red);
+}
+.studio-diff__hunk {
+  color: var(--ansi-cyan);
+}
+.studio-diff__file {
+  color: var(--ansi-dim);
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .studio {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .studio__files {
+    max-height: 240px;
+  }
+  .studio__main {
+    min-height: 640px;
+  }
+}

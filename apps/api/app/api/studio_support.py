@@ -49,7 +49,11 @@ def load_context(sessions, project_id: str, who: Principal) -> Context:  # noqa:
     return Context(project, user, workspace, protected)
 
 
-def load_target_rows(sessions, environment_id: str | None, project_id: str) -> tuple[Environment, Connection]:  # noqa: ANN001
+def load_target_rows(
+    sessions,  # noqa: ANN001
+    environment_id: str | None,
+    project_id: str,
+) -> tuple[Environment, Connection]:
     if not environment_id:
         raise HTTPException(409, "Choose the environment whose connection the Studio uses")
     with sessions() as s:

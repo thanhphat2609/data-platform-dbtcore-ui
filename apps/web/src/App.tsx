@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  Code2,
   Database,
   FolderGit2,
   LayoutList,
@@ -9,6 +10,7 @@ import {
   Settings,
   Users,
 } from "lucide-react";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
 import type { Role } from "./api-access";
 import { AuthProvider, useAuth } from "./auth";
@@ -23,10 +25,14 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { UsersPage } from "./pages/UsersPage";
 import { ProjectProvider, ProjectSwitcher } from "./project";
 
+// The Studio carries the code editor: load it only when someone opens it.
+const StudioPage = lazy(() => import("./pages/StudioPage").then((m) => ({ default: m.StudioPage })));
+
 const NAV: { to: string; label: string; Icon: typeof Users; end: boolean; role: Role }[] = [
   { to: "/", label: "Runs", Icon: LayoutList, end: true, role: "viewer" },
   { to: "/jobs", label: "Jobs", Icon: CalendarClock, end: false, role: "viewer" },
   { to: "/lineage", label: "Lineage", Icon: Network, end: false, role: "viewer" },
+  { to: "/studio", label: "Studio", Icon: Code2, end: false, role: "developer" },
   { to: "/projects", label: "Projects", Icon: FolderGit2, end: false, role: "viewer" },
   { to: "/connections", label: "Connections", Icon: Database, end: false, role: "viewer" },
   { to: "/users", label: "Users", Icon: Users, end: false, role: "admin" },
@@ -79,6 +85,14 @@ function Shell() {
             <Route path="/runs/:runId" element={<RunDetailPage />} />
             <Route path="/jobs" element={<JobsPage />} />
             <Route path="/lineage" element={<LineagePage />} />
+            <Route
+              path="/studio"
+              element={
+                <Suspense fallback={<p className="muted">Loading the Studio…</p>}>
+                  <StudioPage />
+                </Suspense>
+              }
+            />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/connections" element={<ConnectionsPage />} />
             {can("admin") && <Route path="/users" element={<UsersPage />} />}

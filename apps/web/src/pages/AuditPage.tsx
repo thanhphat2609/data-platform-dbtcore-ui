@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { access, type AuditEvent } from "../api-access";
-import { Empty, ErrorBanner, Field, PageHeader, useLoad } from "../components/ui";
+import { Empty, ErrorBanner, Field, Loading, PageHeader, useLoad } from "../components/ui";
 import { ago } from "../format";
 
 const PAGE = 100;
@@ -56,9 +56,27 @@ export function AuditPage() {
           <input value={action} onChange={(e) => (setOlder([]), setAction(e.target.value))} />
         </Field>
       </div>
-      <ErrorBanner error={events.error ?? error} />
-      {events.data && shown.length === 0 ? (
-        <Empty>Nothing recorded yet.</Empty>
+      <ErrorBanner error={events.error} onRetry={events.reload} />
+      <ErrorBanner error={error} />
+      {events.loading ? (
+        <Loading what="the audit log" />
+      ) : !events.data ? null : shown.length === 0 ? (
+        actor || action ? (
+          <Empty
+            title="Nothing matches these filters"
+            action={
+              <button
+                className="btn btn--secondary"
+                type="button"
+                onClick={() => (setOlder([]), setActor(""), setAction(""))}
+              >
+                Clear filters
+              </button>
+            }
+          />
+        ) : (
+          <Empty title="Nothing recorded yet">Changes and sign-ins appear here as they happen.</Empty>
+        )
       ) : (
         <table className="table">
           <thead>

@@ -35,6 +35,13 @@ An internal operations tool used for long sessions: **dense, calm, keyboard-frie
 - **Name**: the UI is called **Strata** (sidebar, sign-in, browser tab), from `apps/web/src/brand.ts` only. The repository and the `DBTUI_*` settings keep their names.
 - **Form rows line up**: fields side by side have their labels on one line and their boxes on one line, whatever the hint text below each. Form grids are top-aligned; every input, select and the buttons beside them are `--control-height` tall; a button beside fields (no label of its own) is pushed down by `--label-height` + the field gap. `make screenshots` checks every page and fails if a row's boxes start at different heights (`apps/web/scripts/alignment.mjs`).
 - **Table actions** stay on one line (`.cell-actions`).
+- **Theme**: light, dark or the system's (Settings → Appearance, or the palette). `theme.ts` sets `<html data-theme>` before the first paint; `tokens.css` holds both palettes. Never read `prefers-color-scheme` in CSS directly.
+- **Keyboard**: Ctrl/Cmd+K opens the command palette (`src/keyboard/`), `?` the shortcut list, `g` then a key a page (keys in `src/nav.ts`). Single-key shortcuts never fire while typing in a field or the code editor. Dialogs (`components/Dialog.tsx`) take focus, keep Tab inside, close on Escape and give focus back.
+- **States**: every page uses the shared states from `components/states.tsx`:
+    - *Loading*: `<Loading what="jobs" />`, shown after 300 ms so fast loads do not flash; never a blank page or a zero that looks like data.
+    - *Empty*: a title that says what is missing, one line on what it is for, and the next step as a button (shown only to roles that can take it).
+    - *Error*: `<ErrorBanner error onRetry>` in plain words with what to do (`describeError`), and **Try again** for failed loads. A 404 of the page's own subject is an empty state ("This run does not exist"), not a red banner.
+    - *Crash*: `ErrorBoundary` keeps a page's crash inside the page; moving to another page clears it.
 
 ## Generated reference (unedited)
 

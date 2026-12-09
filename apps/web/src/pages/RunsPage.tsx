@@ -1,11 +1,12 @@
 import { Can } from "../auth";
-import { GitPullRequest, Play, X } from "lucide-react";
+import { GitPullRequest, LayoutList, Play, X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type Job, type Project } from "../api";
 import { StatusBadge } from "../components/StatusBadge";
-import { Empty, ErrorBanner, Field, PageHeader, useLoad } from "../components/ui";
+import { Empty, ErrorBanner, Field, Loading, PageHeader, useLoad } from "../components/ui";
 import { TRIGGER_LABEL, ago, duration, formatSeconds, githubLink, isActive, parseSteps, stepsText } from "../format";
+import { useIntent } from "../keyboard/useIntent";
 import { useProject } from "../project";
 
 function RunJobPanel({ projects, jobs, onClose }: { projects: Project[]; jobs: Job[]; onClose: () => void }) {
@@ -104,6 +105,7 @@ function RunJobPanel({ projects, jobs, onClose }: { projects: Project[]; jobs: J
 
 export function RunsPage() {
   const [open, setOpen] = useState(false);
+  useIntent((intent) => intent.open && setOpen(true));
   const { projects: allProjects, projectId, project } = useProject();
   const runs = useLoad(
     () => api.runs(`?limit=100${projectId ? `&project_id=${projectId}` : ""}`),
@@ -145,29 +147,49 @@ export function RunsPage() {
       {open && projects.data && jobs.data && (
         <RunJobPanel projects={projects.data} jobs={jobs.data} onClose={() => setOpen(false)} />
       )}
-      <ErrorBanner error={runs.error} />
-      <section className="kpis" aria-label="Last 24 hours">
-        <div className="kpi">
-          <span>Runs, last 24h</span>
-          <strong>{kpis.count}</strong>
-        </div>
-        <div className="kpi">
-          <span>Success rate</span>
-          <strong>{kpis.rate}</strong>
-        </div>
-        <div className="kpi">
-          <span>Median duration</span>
-          <strong>{kpis.median}</strong>
-        </div>
-        <div className="kpi">
-          <span>Active now</span>
-          <strong>{kpis.active}</strong>
-        </div>
-      </section>
-      {runs.data && list.length === 0 ? (
-        <Empty>
-          No runs{project ? ` in ${project.name}` : ""} yet. Use <strong>New run</strong> to start one, or trigger one
-          through the API.
+      <ErrorBanner error={runs.error} onRetry={runs.reload} />
+      {runs.data && (
+        <section className="kpis" aria-label="Last 24 hours">
+          <div className="kpi">
+            <span>Runs, last 24h</span>
+            <strong>{kpis.count}</strong>
+          </div>
+          <div className="kpi">
+            <span>Success rate</span>
+            <strong>{kpis.rate}</strong>
+          </div>
+          <div className="kpi">
+            <span>Median duration</span>
+            <strong>{kpis.median}</strong>
+          </div>
+          <div className="kpi">
+            <span>Active now</span>
+            <strong>{kpis.active}</strong>
+          </div>
+        </section>
+      )}
+      {runs.loading ? (
+        <Loading what="runs" />
+      ) : !runs.data ? null : list.length === 0 ? (
+        <Empty
+          icon={LayoutList}
+          title={project ? `No runs in ${project.name} yet` : "No runs yet"}
+          action={
+            <Can role="developer">
+              {allProjects?.length === 0 ? (
+                <Link className="btn btn--secondary" to="/projects">
+                  Add a project first
+                </Link>
+              ) : (
+                <button className="btn btn--primary" type="button" onClick={() => setOpen(true)}>
+                  <Play size={14} aria-hidden="true" />
+                  New run
+                </button>
+              )}
+            </Can>
+          }
+        >
+          Start one here, from a job&apos;s schedule or pull requests, or from CI through the API.
         </Empty>
       ) : (
         <table className="table">

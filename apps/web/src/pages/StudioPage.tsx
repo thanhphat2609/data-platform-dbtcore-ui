@@ -1,12 +1,12 @@
 // The Studio: edit a project's files on your own branch, compile and preview models, commit and push.
 import { ArrowDownToLine, FilePlus2, GitBranch, Lock, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { studio, type DbtOutput, type OpenWorkspace, type StudioFile } from "../api-studio";
 import { useAuth } from "../auth";
-import { Empty, ErrorBanner, PageHeader, useLoad } from "../components/ui";
+import { ErrorBanner, Loading, PageHeader, useLoad } from "../components/ui";
 import { useProject } from "../project";
 import { BranchForm } from "./studio/BranchForm";
+import { NoProject } from "./studio/NoProject";
 import { BottomPanel, type Tab } from "./studio/BottomPanel";
 import { ChangesPanel } from "./studio/ChangesPanel";
 import { CodeEditor } from "./studio/CodeEditor";
@@ -18,7 +18,7 @@ const SCRATCH = ""; // the path of the scratch query, which is not a file
 const scratchKey = (projectId: string) => `dbtui.studio.scratch.${projectId}`;
 
 export function StudioPage() {
-  const { projects, project: picked } = useProject();
+  const { projects, error: projectsError, project: picked } = useProject();
   const { me } = useAuth();
   const project = picked ?? projects?.[0] ?? null;
   const pid = project?.id ?? "";
@@ -141,15 +141,7 @@ export function StudioPage() {
   const pull = () => fileAction(async () => void (await client.pull()));
 
   const changes = useMemo(() => new Map((w?.status?.changes ?? []).map((c) => [c.path, c.status])), [w]);
-  if (!project)
-    return (
-      <>
-        <PageHeader title="Studio" />
-        <Empty>
-          No projects yet. <Link to="/projects">Add a project</Link> first.
-        </Empty>
-      </>
-    );
+  if (!project) return <NoProject projects={projects} error={projectsError} />;
   const st = w?.status;
   const suggested = `dev/${(me.user?.email ?? "me").split("@")[0].replace(/[^A-Za-z0-9._-]/g, "-")}`;
   return (
@@ -184,7 +176,9 @@ export function StudioPage() {
         Edit <strong>{project.name}</strong> on your own branch, try models against your schema{" "}
         <span className="mono">{w?.dev_schema}</span>, then commit and open a pull request.
       </p>
-      <ErrorBanner error={ws.error ?? error} />
+      <ErrorBanner error={ws.error} onRetry={ws.reload} />
+      <ErrorBanner error={error} />
+      {ws.loading && <Loading what="your working copy" />}
       {w && (!opened || switching) && (
         <BranchForm
           workspace={w}

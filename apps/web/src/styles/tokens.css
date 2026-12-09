@@ -2,6 +2,7 @@
  * Light values: generated with ui-ux-pro-max-skill (see docs/design/design-system.md).
  * Dark values + run-status colors: ours. Edit here, not in components. */
 :root {
+  color-scheme: light;
   --color-primary: #1e40af;
   --color-on-primary: #ffffff;
   --color-secondary: #3b82f6;
@@ -57,29 +58,29 @@
   --ansi-dim: #94a3b8;
 }
 
-/* Dark mode: default when the OS asks for it; data tools are used for long sessions. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-primary: #60a5fa;
-    --color-on-primary: #0b1220;
-    --color-secondary: #3b82f6;
-    --color-accent: #f59e0b;
-    --color-on-accent: #0b1220;
-    --color-background: #0b1220;
-    --color-foreground: #e2e8f0;
-    --color-card: #111a2e;
-    --color-card-foreground: #e2e8f0;
-    --color-muted: #18233b;
-    --color-muted-foreground: #94a3b8;
-    --color-border: #22304d;
-    --color-ring: #60a5fa;
-    --status-success: #4ade80;
-    --status-failed: #f87171;
-    --status-running: #60a5fa;
-    --status-queued: #94a3b8;
-    --status-cancelled: #fbbf24;
-    --log-background: #060b16;
-    --color-destructive: #f87171;
-    --color-on-destructive: #0b1220;
-  }
+/* Dark mode: <html data-theme="dark">, set by theme.ts from the user's choice or the OS (data tools are used
+   for long sessions). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-primary: #60a5fa;
+  --color-on-primary: #0b1220;
+  --color-secondary: #3b82f6;
+  --color-accent: #f59e0b;
+  --color-on-accent: #0b1220;
+  --color-background: #0b1220;
+  --color-foreground: #e2e8f0;
+  --color-card: #111a2e;
+  --color-card-foreground: #e2e8f0;
+  --color-muted: #18233b;
+  --color-muted-foreground: #94a3b8;
+  --color-border: #22304d;
+  --color-ring: #60a5fa;
+  --status-success: #4ade80;
+  --status-failed: #f87171;
+  --status-running: #60a5fa;
+  --status-queued: #94a3b8;
+  --status-cancelled: #fbbf24;
+  --log-background: #060b16;
+  --color-destructive: #f87171;
+  --color-on-destructive: #0b1220;
 }

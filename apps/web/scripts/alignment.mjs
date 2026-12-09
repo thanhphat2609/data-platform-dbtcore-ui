@@ -1,6 +1,6 @@
 // Layout check run by the screenshots script: fields that sit side by side in a form row must have their
 // boxes (input, select, textarea, button) start on the same line, whatever the label or hint around them.
-const ROWS = ".form-grid, .lineage-toolbar, .studio-open__grid, .studio-commit";
+const ROWS = ".form-grid, .lineage-toolbar, .studio-open__grid, .studio-commit, .filters";
 const BOX = "input:not([type=checkbox]):not([type=radio]), select, textarea, button";
 
 /** Rows of the page whose boxes do not line up: [{ row, boxes: [[text, top], ...] }]. */

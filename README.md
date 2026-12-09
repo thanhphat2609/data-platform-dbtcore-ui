@@ -2,7 +2,7 @@
 
 **Strata**: self-hosted web UI and API for dbt Core: edit models in the browser, run and schedule jobs, trigger them via API, monitor runs and logs, explore lineage, and connect GitHub.
 
-> **Status: milestone 9 done.** Connections, projects with environments and private-repository access, jobs as task DAGs with schedules and job dependencies, GitHub pull request and merge triggers with checks, dbt runs in Docker with live logs, model lineage with test results, users with roles, project-scoped API tokens and an audit log, the Studio (edit on your own branch, compile and preview, a dbt terminal, commit, pull request), and production operations (hardened run containers, Slack, webhook and email notifications, Prometheus metrics, backups and restore) work end to end. Next: SSO and a separate runner; see the [roadmap](docs/roadmap.md).
+> **Status: milestone 10 done.** Connections, projects with environments and private-repository access, jobs as task DAGs with schedules and job dependencies, GitHub pull request and merge triggers with checks, dbt runs in Docker with live logs, model lineage with test results, users with roles, project-scoped API tokens and an audit log, the Studio (edit on your own branch, compile and preview, a dbt terminal, commit, pull request), production operations (hardened run containers, Slack, webhook and email notifications, Prometheus metrics, backups and restore), and a keyboard-first UI (command palette, shortcuts, light and dark themes, clear loading, empty and error states) work end to end. Proposed next: SSO, a separate runner, slim CI; see the [roadmap](docs/roadmap.md).
 
 Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 
@@ -19,6 +19,11 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-studio-terminal-dark.png">
   <img alt="Studio terminal: dbt build -s customers run on the branch dev/screenshots into the schema dbt_ana, finished with success, and dbt's streamed output" src="docs/images/ui-studio-terminal-light.png">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-palette-dark.png">
+  <img alt="Command palette (Ctrl+K) searching for run: the Runs page, Run job commands for each job, New run, and recent runs with their status" src="docs/images/ui-palette-light.png">
 </picture>
 
 | Jobs: dependencies, schedules, triggers | Run: task graph and logs | Settings: notifications, GitHub, API tokens |
@@ -48,6 +53,7 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 - **Monitor**: live logs over SSE, cancel, timeouts, run history with KPIs; `run_results.json` and `manifest.json` are kept per run and per task, and a finished run lists every model and test with its status, time and message.
 - **Notifications**: Slack (incoming webhook), any webhook (JSON) or email (SMTP) channels, set up by admins and tested from the UI. Each job picks the outcomes (failed, success, cancelled) and the channels; each finished run is reported once, with its failed tasks and a link. Channel URLs are encrypted.
 - **Operations**: run containers with a read-only root, no Linux capabilities and process, CPU and memory limits; `/api/v1/ready` and Prometheus metrics (`/api/v1/metrics`: runs by status, each job's last result, duration and last success); `backup.sh` and `restore.sh` with a daily systemd timer. Guide: [Run in production](docs/operations/production.md).
+- **Keyboard and states**: **Ctrl/Cmd+K** opens a command palette to jump to any page, run or edit a job, switch project or open a recent run; `g` then a key goes to a page (`g j` Jobs), `?` lists every shortcut. Light, dark or system theme (Settings → Appearance). Every page shows the same loading, empty (with the next step to take) and error states (plain words, **Try again**); a crashing page does not take the app down.
 - **Planned**: SSO, a runner apart from the API, log retention. See the [roadmap](docs/roadmap.md).
 
 ## Architecture
@@ -111,7 +117,7 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 | Notifications | Done | Slack, webhook and email channels; per-job outcomes and channels; once per run (conditional UPDATE claim); failures logged, never fail a run. Tested against fake HTTP and SMTP servers |
 | Monitoring | Done | `/api/v1/ready` (compose health check), Prometheus text metrics; example alerts in the production guide |
 | Backups | Done | `pg_dump` + run data archive with checksums, daily systemd timer, pruning, checked restore. Round trip tested on the prod compose stack; copying off the VM is up to you |
-| Web UI | Done for milestone 9 | Sign-in, runs, run detail (task graph, log per task, results table), jobs (task editor with graph preview, job dependencies, notifications), lineage, Studio, projects, connections, users, audit log, settings (notification channels, GitHub, API tokens); actions hidden by role; light and dark |
+| Web UI | Done for milestone 10 | Sign-in, runs, run detail (task graph, log per task, results table), jobs (task editor with graph preview, job dependencies, notifications), lineage, Studio, projects, connections, users, audit log, settings (appearance, notification channels, GitHub, API tokens); command palette and shortcuts; shared loading, empty and error states; actions hidden by role; light, dark or system theme |
 | Code structure | Enforced in CI | Lines ≤ 120 characters, app files ≤ 300 lines, tests ≤ 400 (`scripts/check_structure.py`); ruff and prettier |
 | CI | Done | API tests on SQLite + Postgres, migrations with data, a real dbt run in Docker, web build, image builds |
 | Codespaces setup (non-prod) | Written, untested on GitHub | Runs locally in the same way (Docker + SQLite) |
@@ -147,8 +153,10 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 │   └── web/                      React + Vite app
 │       ├── src/pages/            Runs, RunDetail (+ runs/), Jobs (+ jobs/), Lineage (+ lineage/), Studio (+ studio/), Projects, Connections, Users, Audit, Settings (+ settings/), SignIn
 │       ├── src/auth.tsx          signed-in user, role checks (Can), sign-in gate
+│       ├── src/keyboard/         command palette (Ctrl/Cmd+K), shortcuts (g + key, ?), palette commands
+│       ├── src/nav.ts, theme.ts  the pages (sidebar, shortcuts, palette); light/dark/system theme
 │       ├── src/project.tsx       selected project (sidebar switcher)
-│       ├── src/components/       StatusBadge, ResultBadge, AnsiLine, DagGraph, shared UI
+│       ├── src/components/       StatusBadge, ResultBadge, AnsiLine, DagGraph, Dialog, ErrorBoundary, loading/empty/error states
 │       ├── src/styles/           design tokens (tokens.css) and component styles
 │       └── scripts/              screenshots.mjs (make screenshots)
 ├── examples/jaffle-mini/         tiny dbt project used by the e2e test and the dev setup

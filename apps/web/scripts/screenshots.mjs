@@ -57,6 +57,8 @@ try {
     { name: "projects", path: "/projects", ready: "h2" },
     { name: "connections", path: "/connections", ready: "text=encrypted" },
     { name: "settings", path: "/settings", ready: "text=API tokens" },
+    // The command palette (Ctrl+K), searching for jobs to run.
+    { name: "palette", path: "/", ready: "table", palette: "run" },
   ];
   const email = process.env.DBTUI_UI_EMAIL;
   const password = process.env.DBTUI_UI_PASSWORD;
@@ -94,6 +96,10 @@ try {
       await page.locator(p.ready).first().waitFor({ timeout: 15000 });
       if (p.studio) await showStudio(page, shown);
       if (p.terminal) await showTerminal(page);
+      if (p.palette) {
+        await page.keyboard.press("Control+k");
+        await page.getByRole("dialog").getByRole("combobox").fill(p.palette);
+      }
       if (p.lineage) {
         const failing = page.locator(".dag__node", { hasText: "failing" });
         await ((await failing.count()) ? failing : page.locator(".dag__node")).first().click();

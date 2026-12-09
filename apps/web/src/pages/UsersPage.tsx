@@ -2,7 +2,7 @@ import { Ban, CheckCircle2, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { access, ROLE_HELP, ROLES, type Role, type User } from "../api-access";
 import { useAuth } from "../auth";
-import { Empty, ErrorBanner, Field, PageHeader, useLoad } from "../components/ui";
+import { Empty, ErrorBanner, Field, Loading, PageHeader, useLoad } from "../components/ui";
 import { ago } from "../format";
 
 function NewUser({ onAdded }: { onAdded: () => void }) {
@@ -134,9 +134,12 @@ export function UsersPage() {
         </header>
         <NewUser onAdded={() => void users.reload()} />
       </section>
-      <ErrorBanner error={users.error ?? error} />
-      {users.data?.length === 0 ? (
-        <Empty>No users.</Empty>
+      <ErrorBanner error={users.error} onRetry={users.reload} />
+      <ErrorBanner error={error} />
+      {users.loading ? (
+        <Loading what="users" />
+      ) : !users.data ? null : users.data.length === 0 ? (
+        <Empty title="No users">Add the first one above.</Empty>
       ) : (
         <table className="table">
           <thead>

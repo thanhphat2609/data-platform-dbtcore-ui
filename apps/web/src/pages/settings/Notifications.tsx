@@ -3,7 +3,7 @@ import { Bell, CheckCircle2, Hash, Mail, Plus, Send, Webhook } from "lucide-reac
 import { useState, type FormEvent } from "react";
 import { notifications, type ChannelKind } from "../../api-notifications";
 import { useAuth } from "../../auth";
-import { Empty, ErrorBanner, Field, useLoad } from "../../components/ui";
+import { Empty, ErrorBanner, Field, Loading, useLoad } from "../../components/ui";
 
 const KINDS: { value: ChannelKind; label: string; hint: string }[] = [
   { value: "slack", label: "Slack", hint: "An incoming webhook URL from a Slack app (hooks.slack.com/…)" },
@@ -100,7 +100,9 @@ export function Notifications() {
             <CheckCircle2 size={14} aria-hidden="true" /> Test message sent to {sent}.
           </div>
         )}
-        <ErrorBanner error={channels.error ?? error} />
+        <ErrorBanner error={channels.error} onRetry={channels.reload} />
+        <ErrorBanner error={error} />
+        {channels.loading && <Loading what="channels" />}
       </div>
       {channels.data?.length === 0 ? (
         <div className="card__body">

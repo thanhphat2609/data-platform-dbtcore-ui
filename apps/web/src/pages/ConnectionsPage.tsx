@@ -2,7 +2,7 @@ import { Can } from "../auth";
 import { Database, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, type Adapter, type Connection } from "../api";
-import { Empty, ErrorBanner, Field, PageHeader, useLoad } from "../components/ui";
+import { Empty, ErrorBanner, Field, Loading, PageHeader, useLoad } from "../components/ui";
 
 /** One form for create and edit. Fields come from the adapter's dbt profile fields. */
 function ConnectionForm({
@@ -126,8 +126,25 @@ export function ConnectionsPage() {
         dbt as environment variables, never written to disk.
       </p>
       {editing === "new" && adapters.data && <ConnectionForm adapters={adapters.data} onDone={done} />}
-      <ErrorBanner error={connections.error ?? error} />
-      {connections.data?.length === 0 && <Empty>No connections yet.</Empty>}
+      <ErrorBanner error={connections.error} onRetry={connections.reload} />
+      <ErrorBanner error={error} />
+      {connections.loading && <Loading what="connections" />}
+      {connections.data?.length === 0 && (
+        <Empty
+          icon={Database}
+          title="No connections yet"
+          action={
+            <Can role="admin">
+              <button className="btn btn--primary" type="button" onClick={() => setEditing("new")}>
+                <Plus size={14} aria-hidden="true" />
+                New connection
+              </button>
+            </Can>
+          }
+        >
+          A connection holds a warehouse&apos;s host and credentials. Environments use it to run dbt.
+        </Empty>
+      )}
       <div className="cards">
         {connections.data?.map((c) => {
           const label = adapters.data?.find((a) => a.type === c.adapter)?.label ?? c.adapter;

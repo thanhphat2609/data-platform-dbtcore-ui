@@ -1,0 +1,65 @@
+/* Loading, empty, error and not-found states (components/states.tsx). Colors come only from tokens.css. */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+  padding: var(--space-xl);
+  text-align: center;
+  color: var(--color-muted-foreground);
+}
+.empty__icon {
+  color: var(--color-muted-foreground);
+}
+.empty__title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+.empty__text {
+  max-width: 56ch;
+}
+.empty__action {
+  display: flex;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-md);
+  color: var(--color-muted-foreground);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Only after 300 ms: a fast load shows nothing rather than a flash. */
+  .loading {
+    animation: loading-in 0.2s ease-out 0.3s both;
+  }
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+}
+@keyframes loading-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.banner__text {
+  flex: 1;
+}
+.banner__advice {
+  color: var(--color-foreground);
+}
+.banner__action {
+  margin: -4px -6px -4px 0;
+}

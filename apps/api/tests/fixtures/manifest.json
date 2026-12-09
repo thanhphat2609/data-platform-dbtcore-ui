@@ -1,0 +1,1186 @@
+{
+ "child_map": {
+  "model.jaffle_mini.customers": [
+   "test.jaffle_mini.not_null_customers_customer_id.5c9bf9911d",
+   "test.jaffle_mini.unique_customers_customer_id.c5af1ff4b1"
+  ],
+  "model.jaffle_mini.stg_customers": [
+   "model.jaffle_mini.customers",
+   "test.jaffle_mini.not_null_stg_customers_customer_id.e2cfb1f9aa",
+   "test.jaffle_mini.relationships_stg_orders_customer_id__customer_id__ref_stg_customers_.430bf21500",
+   "test.jaffle_mini.unique_stg_customers_customer_id.c7614daada"
+  ],
+  "model.jaffle_mini.stg_orders": [
+   "model.jaffle_mini.customers",
+   "test.jaffle_mini.not_null_stg_orders_order_id.81cfe2fe64",
+   "test.jaffle_mini.relationships_stg_orders_customer_id__customer_id__ref_stg_customers_.430bf21500",
+   "test.jaffle_mini.unique_stg_orders_order_id.e3b841c71a"
+  ],
+  "seed.jaffle_mini.raw_customers": [
+   "model.jaffle_mini.stg_customers"
+  ],
+  "seed.jaffle_mini.raw_orders": [
+   "model.jaffle_mini.stg_orders"
+  ],
+  "test.jaffle_mini.not_null_customers_customer_id.5c9bf9911d": [],
+  "test.jaffle_mini.not_null_stg_customers_customer_id.e2cfb1f9aa": [],
+  "test.jaffle_mini.not_null_stg_orders_order_id.81cfe2fe64": [],
+  "test.jaffle_mini.relationships_stg_orders_customer_id__customer_id__ref_stg_customers_.430bf21500": [],
+  "test.jaffle_mini.unique_customers_customer_id.c5af1ff4b1": [],
+  "test.jaffle_mini.unique_stg_customers_customer_id.c7614daada": [],
+  "test.jaffle_mini.unique_stg_orders_order_id.e3b841c71a": []
+ },
+ "exposures": {},
+ "metadata": {
+  "adapter_type": "postgres",
+  "dbt_schema_version": "https://schemas.getdbt.com/dbt/manifest/v12.json",
+  "dbt_version": "1.12.8",
+  "generated_at": "2026-12-09T06:47:06.240324Z",
+  "project_name": "jaffle_mini"
+ },
+ "nodes": {
+  "model.jaffle_mini.customers": {
+   "access": "protected",
+   "alias": "customers",
+   "columns": {
+    "customer_id": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "customer_id",
+     "quote": null,
+     "tags": []
+    }
+   },
+   "compiled": true,
+   "compiled_code": "with orders as (\n    select\n        customer_id,\n        count(*) as number_of_orders,\n        min(order_date) as first_order_date,\n        max(order_date) as most_recent_order_date\n    from \"analytics\".\"fixture\".\"stg_orders\"\n    group by customer_id\n)\n\nselect\n    c.customer_id,\n    c.first_name,\n    c.last_name,\n    o.first_order_date,\n    o.most_recent_order_date,\n    coalesce(o.number_of_orders, 0) as number_of_orders\nfrom \"analytics\".\"fixture\".\"stg_customers\" as c\nleft join orders as o on o.customer_id = c.customer_id",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "table",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.jaffle_mini.stg_orders",
+     "model.jaffle_mini.stg_customers"
+    ]
+   },
+   "deprecation_date": null,
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "customers",
+   "original_file_path": "models/marts/customers.sql",
+   "package_name": "jaffle_mini",
+   "patch_path": "jaffle_mini://models/schema.yml",
+   "path": "marts/customers.sql",
+   "primary_key": [
+    "customer_id"
+   ],
+   "raw_code": "with orders as (\n    select\n        customer_id,\n        count(*) as number_of_orders,\n        min(order_date) as first_order_date,\n        max(order_date) as most_recent_order_date\n    from {{ ref('stg_orders') }}\n    group by customer_id\n)\n\nselect\n    c.customer_id,\n    c.first_name,\n    c.last_name,\n    o.first_order_date,\n    o.most_recent_order_date,\n    coalesce(o.number_of_orders, 0) as number_of_orders\nfrom {{ ref('stg_customers') }} as c\nleft join orders as o on o.customer_id = c.customer_id",
+   "refs": [
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    },
+    {
+     "name": "stg_customers",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": "\"analytics\".\"fixture\".\"customers\"",
+   "resource_type": "model",
+   "schema": "fixture",
+   "sources": [],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.jaffle_mini.customers",
+   "version": null
+  },
+  "model.jaffle_mini.stg_customers": {
+   "access": "protected",
+   "alias": "stg_customers",
+   "columns": {
+    "customer_id": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "customer_id",
+     "quote": null,
+     "tags": []
+    }
+   },
+   "compiled": true,
+   "compiled_code": "select\n    id as customer_id,\n    first_name,\n    last_name\nfrom \"analytics\".\"fixture\".\"raw_customers\"",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "seed.jaffle_mini.raw_customers"
+    ]
+   },
+   "deprecation_date": null,
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "stg_customers",
+   "original_file_path": "models/staging/stg_customers.sql",
+   "package_name": "jaffle_mini",
+   "patch_path": "jaffle_mini://models/schema.yml",
+   "path": "staging/stg_customers.sql",
+   "primary_key": [
+    "customer_id"
+   ],
+   "raw_code": "select\n    id as customer_id,\n    first_name,\n    last_name\nfrom {{ ref('raw_customers') }}",
+   "refs": [
+    {
+     "name": "raw_customers",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": "\"analytics\".\"fixture\".\"stg_customers\"",
+   "resource_type": "model",
+   "schema": "fixture",
+   "sources": [],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.jaffle_mini.stg_customers",
+   "version": null
+  },
+  "model.jaffle_mini.stg_orders": {
+   "access": "protected",
+   "alias": "stg_orders",
+   "columns": {
+    "customer_id": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "customer_id",
+     "quote": null,
+     "tags": []
+    },
+    "order_id": {
+     "config": {
+      "meta": {},
+      "tags": []
+     },
+     "constraints": [],
+     "data_type": null,
+     "description": "",
+     "dimension": null,
+     "doc_blocks": [],
+     "entity": null,
+     "granularity": null,
+     "meta": {},
+     "name": "order_id",
+     "quote": null,
+     "tags": []
+    }
+   },
+   "compiled": true,
+   "compiled_code": "select\n    id as order_id,\n    user_id as customer_id,\n    order_date,\n    status\nfrom \"analytics\".\"fixture\".\"raw_orders\"",
+   "config": {
+    "access": "protected",
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "freshness": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "latest_version_pointer": {
+     "alias": null,
+     "enabled": null
+    },
+    "lookback": 1,
+    "materialized": "view",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_error": null,
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "constraints": [],
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "seed.jaffle_mini.raw_orders"
+    ]
+   },
+   "deprecation_date": null,
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "latest_version": null,
+   "meta": {},
+   "metrics": [],
+   "name": "stg_orders",
+   "original_file_path": "models/staging/stg_orders.sql",
+   "package_name": "jaffle_mini",
+   "patch_path": "jaffle_mini://models/schema.yml",
+   "path": "staging/stg_orders.sql",
+   "primary_key": [
+    "order_id"
+   ],
+   "raw_code": "select\n    id as order_id,\n    user_id as customer_id,\n    order_date,\n    status\nfrom {{ ref('raw_orders') }}",
+   "refs": [
+    {
+     "name": "raw_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": "\"analytics\".\"fixture\".\"stg_orders\"",
+   "resource_type": "model",
+   "schema": "fixture",
+   "sources": [],
+   "tags": [],
+   "time_spine": null,
+   "unique_id": "model.jaffle_mini.stg_orders",
+   "version": null
+  },
+  "seed.jaffle_mini.raw_customers": {
+   "alias": "raw_customers",
+   "columns": {},
+   "config": {
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "delimiter": ",",
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "lookback": 1,
+    "materialized": "seed",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quote_columns": null,
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": []
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "group": null,
+   "meta": {},
+   "name": "raw_customers",
+   "original_file_path": "seeds/raw_customers.csv",
+   "package_name": "jaffle_mini",
+   "patch_path": null,
+   "path": "raw_customers.csv",
+   "raw_code": "",
+   "relation_name": "\"analytics\".\"fixture\".\"raw_customers\"",
+   "resource_type": "seed",
+   "root_path": "/workspace",
+   "schema": "fixture",
+   "tags": [],
+   "unique_id": "seed.jaffle_mini.raw_customers"
+  },
+  "seed.jaffle_mini.raw_orders": {
+   "alias": "raw_orders",
+   "columns": {},
+   "config": {
+    "alias": null,
+    "batch_size": null,
+    "begin": null,
+    "column_types": {},
+    "concurrent_batches": null,
+    "contract": {
+     "alias_types": true,
+     "enforced": false
+    },
+    "database": null,
+    "delimiter": ",",
+    "docs": {
+     "node_color": null,
+     "show": true
+    },
+    "enabled": true,
+    "event_time": null,
+    "full_refresh": null,
+    "grants": {},
+    "group": null,
+    "incremental_strategy": null,
+    "lookback": 1,
+    "materialized": "seed",
+    "meta": {},
+    "on_configuration_change": "apply",
+    "on_schema_change": "ignore",
+    "packages": [],
+    "persist_docs": {},
+    "post-hook": [],
+    "pre-hook": [],
+    "quote_columns": null,
+    "quoting": {},
+    "schema": null,
+    "static_analysis": null,
+    "tags": [],
+    "unique_key": null
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": []
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "group": null,
+   "meta": {},
+   "name": "raw_orders",
+   "original_file_path": "seeds/raw_orders.csv",
+   "package_name": "jaffle_mini",
+   "patch_path": null,
+   "path": "raw_orders.csv",
+   "raw_code": "",
+   "relation_name": "\"analytics\".\"fixture\".\"raw_orders\"",
+   "resource_type": "seed",
+   "root_path": "/workspace",
+   "schema": "fixture",
+   "tags": [],
+   "unique_id": "seed.jaffle_mini.raw_orders"
+  },
+  "test.jaffle_mini.not_null_customers_customer_id.5c9bf9911d": {
+   "alias": "not_null_customers_customer_id",
+   "attached_node": "model.jaffle_mini.customers",
+   "column_name": "customer_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_code": "\n    \n    \n\n\n\nselect customer_id\nfrom \"analytics\".\"fixture\".\"customers\"\nwhere customer_id is null\n\n\n",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.jaffle_mini.customers"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.customers",
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "not_null_customers_customer_id",
+   "original_file_path": "models/schema.yml",
+   "package_name": "jaffle_mini",
+   "patch_path": null,
+   "path": "not_null_customers_customer_id.sql",
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "customers",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "fixture_dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "customer_id",
+     "model": "{{ get_where_subquery(ref('customers')) }}"
+    },
+    "name": "not_null",
+    "namespace": null
+   },
+   "unique_id": "test.jaffle_mini.not_null_customers_customer_id.5c9bf9911d"
+  },
+  "test.jaffle_mini.not_null_stg_customers_customer_id.e2cfb1f9aa": {
+   "alias": "not_null_stg_customers_customer_id",
+   "attached_node": "model.jaffle_mini.stg_customers",
+   "column_name": "customer_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_code": "\n    \n    \n\n\n\nselect customer_id\nfrom \"analytics\".\"fixture\".\"stg_customers\"\nwhere customer_id is null\n\n\n",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.jaffle_mini.stg_customers"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.stg_customers",
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "not_null_stg_customers_customer_id",
+   "original_file_path": "models/schema.yml",
+   "package_name": "jaffle_mini",
+   "patch_path": null,
+   "path": "not_null_stg_customers_customer_id.sql",
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "stg_customers",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "fixture_dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "customer_id",
+     "model": "{{ get_where_subquery(ref('stg_customers')) }}"
+    },
+    "name": "not_null",
+    "namespace": null
+   },
+   "unique_id": "test.jaffle_mini.not_null_stg_customers_customer_id.e2cfb1f9aa"
+  },
+  "test.jaffle_mini.not_null_stg_orders_order_id.81cfe2fe64": {
+   "alias": "not_null_stg_orders_order_id",
+   "attached_node": "model.jaffle_mini.stg_orders",
+   "column_name": "order_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_code": "\n    \n    \n\n\n\nselect order_id\nfrom \"analytics\".\"fixture\".\"stg_orders\"\nwhere order_id is null\n\n\n",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.jaffle_mini.stg_orders"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.stg_orders",
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "not_null_stg_orders_order_id",
+   "original_file_path": "models/schema.yml",
+   "package_name": "jaffle_mini",
+   "patch_path": null,
+   "path": "not_null_stg_orders_order_id.sql",
+   "raw_code": "{{ test_not_null(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "fixture_dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "order_id",
+     "model": "{{ get_where_subquery(ref('stg_orders')) }}"
+    },
+    "name": "not_null",
+    "namespace": null
+   },
+   "unique_id": "test.jaffle_mini.not_null_stg_orders_order_id.81cfe2fe64"
+  },
+  "test.jaffle_mini.relationships_stg_orders_customer_id__customer_id__ref_stg_customers_.430bf21500": {
+   "alias": "relationships_stg_orders_96411fe0c89b49c3f4da955dfd358ba0",
+   "attached_node": "model.jaffle_mini.stg_orders",
+   "column_name": "customer_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_code": "\n    \n    \n\nwith child as (\n    select customer_id as from_field\n    from \"analytics\".\"fixture\".\"stg_orders\"\n    where customer_id is not null\n),\n\nparent as (\n    select customer_id as to_field\n    from \"analytics\".\"fixture\".\"stg_customers\"\n)\n\nselect\n    from_field\n\nfrom child\nleft join parent\n    on child.from_field = parent.to_field\n\nwhere parent.to_field is null\n\n\n",
+   "config": {
+    "alias": "relationships_stg_orders_96411fe0c89b49c3f4da955dfd358ba0",
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.jaffle_mini.stg_customers",
+     "model.jaffle_mini.stg_orders"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.stg_orders",
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "relationships_stg_orders_customer_id__customer_id__ref_stg_customers_",
+   "original_file_path": "models/schema.yml",
+   "package_name": "jaffle_mini",
+   "patch_path": null,
+   "path": "relationships_stg_orders_96411fe0c89b49c3f4da955dfd358ba0.sql",
+   "raw_code": "{{ test_relationships(**_dbt_generic_test_kwargs) }}{{ config(alias=\"relationships_stg_orders_96411fe0c89b49c3f4da955dfd358ba0\") }}",
+   "refs": [
+    {
+     "name": "stg_customers",
+     "package": null,
+     "version": null
+    },
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "fixture_dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "customer_id",
+     "field": "customer_id",
+     "model": "{{ get_where_subquery(ref('stg_orders')) }}",
+     "to": "ref('stg_customers')"
+    },
+    "name": "relationships",
+    "namespace": null
+   },
+   "unique_id": "test.jaffle_mini.relationships_stg_orders_customer_id__customer_id__ref_stg_customers_.430bf21500"
+  },
+  "test.jaffle_mini.unique_customers_customer_id.c5af1ff4b1": {
+   "alias": "unique_customers_customer_id",
+   "attached_node": "model.jaffle_mini.customers",
+   "column_name": "customer_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_code": "\n    \n    \n\nselect\n    customer_id as unique_field,\n    count(*) as n_records\n\nfrom \"analytics\".\"fixture\".\"customers\"\nwhere customer_id is not null\ngroup by customer_id\nhaving count(*) > 1\n\n\n",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.jaffle_mini.customers"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.customers",
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "unique_customers_customer_id",
+   "original_file_path": "models/schema.yml",
+   "package_name": "jaffle_mini",
+   "patch_path": null,
+   "path": "unique_customers_customer_id.sql",
+   "raw_code": "{{ test_unique(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "customers",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "fixture_dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "customer_id",
+     "model": "{{ get_where_subquery(ref('customers')) }}"
+    },
+    "name": "unique",
+    "namespace": null
+   },
+   "unique_id": "test.jaffle_mini.unique_customers_customer_id.c5af1ff4b1"
+  },
+  "test.jaffle_mini.unique_stg_customers_customer_id.c7614daada": {
+   "alias": "unique_stg_customers_customer_id",
+   "attached_node": "model.jaffle_mini.stg_customers",
+   "column_name": "customer_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_code": "\n    \n    \n\nselect\n    customer_id as unique_field,\n    count(*) as n_records\n\nfrom \"analytics\".\"fixture\".\"stg_customers\"\nwhere customer_id is not null\ngroup by customer_id\nhaving count(*) > 1\n\n\n",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.jaffle_mini.stg_customers"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.stg_customers",
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "unique_stg_customers_customer_id",
+   "original_file_path": "models/schema.yml",
+   "package_name": "jaffle_mini",
+   "patch_path": null,
+   "path": "unique_stg_customers_customer_id.sql",
+   "raw_code": "{{ test_unique(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "stg_customers",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "fixture_dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "customer_id",
+     "model": "{{ get_where_subquery(ref('stg_customers')) }}"
+    },
+    "name": "unique",
+    "namespace": null
+   },
+   "unique_id": "test.jaffle_mini.unique_stg_customers_customer_id.c7614daada"
+  },
+  "test.jaffle_mini.unique_stg_orders_order_id.e3b841c71a": {
+   "alias": "unique_stg_orders_order_id",
+   "attached_node": "model.jaffle_mini.stg_orders",
+   "column_name": "order_id",
+   "columns": {},
+   "compiled": true,
+   "compiled_code": "\n    \n    \n\nselect\n    order_id as unique_field,\n    count(*) as n_records\n\nfrom \"analytics\".\"fixture\".\"stg_orders\"\nwhere order_id is not null\ngroup by order_id\nhaving count(*) > 1\n\n\n",
+   "config": {
+    "alias": null,
+    "database": null,
+    "enabled": true,
+    "error_if": "!= 0",
+    "fail_calc": "count(*)",
+    "group": null,
+    "limit": null,
+    "materialized": "test",
+    "meta": {},
+    "schema": "dbt_test__audit",
+    "severity": "ERROR",
+    "sql_header": null,
+    "static_analysis": null,
+    "store_failures": null,
+    "store_failures_as": null,
+    "tags": [],
+    "warn_if": "!= 0",
+    "where": null
+   },
+   "contract": {
+    "alias_types": true,
+    "checksum": null,
+    "enforced": false
+   },
+   "database": "analytics",
+   "depends_on": {
+    "macros": [],
+    "nodes": [
+     "model.jaffle_mini.stg_orders"
+    ]
+   },
+   "description": "",
+   "doc_blocks": [],
+   "docs": {
+    "node_color": null,
+    "show": true
+   },
+   "extra_ctes": [],
+   "extra_ctes_injected": true,
+   "file_key_name": "models.stg_orders",
+   "functions": [],
+   "group": null,
+   "language": "sql",
+   "meta": {},
+   "metrics": [],
+   "name": "unique_stg_orders_order_id",
+   "original_file_path": "models/schema.yml",
+   "package_name": "jaffle_mini",
+   "patch_path": null,
+   "path": "unique_stg_orders_order_id.sql",
+   "raw_code": "{{ test_unique(**_dbt_generic_test_kwargs) }}",
+   "refs": [
+    {
+     "name": "stg_orders",
+     "package": null,
+     "version": null
+    }
+   ],
+   "relation_name": null,
+   "resource_type": "test",
+   "schema": "fixture_dbt_test__audit",
+   "sources": [],
+   "tags": [],
+   "test_metadata": {
+    "kwargs": {
+     "column_name": "order_id",
+     "model": "{{ get_where_subquery(ref('stg_orders')) }}"
+    },
+    "name": "unique",
+    "namespace": null
+   },
+   "unique_id": "test.jaffle_mini.unique_stg_orders_order_id.e3b841c71a"
+  }
+ },
+ "parent_map": {
+  "model.jaffle_mini.customers": [
+   "model.jaffle_mini.stg_customers",
+   "model.jaffle_mini.stg_orders"
+  ],
+  "model.jaffle_mini.stg_customers": [
+   "seed.jaffle_mini.raw_customers"
+  ],
+  "model.jaffle_mini.stg_orders": [
+   "seed.jaffle_mini.raw_orders"
+  ],
+  "seed.jaffle_mini.raw_customers": [],
+  "seed.jaffle_mini.raw_orders": [],
+  "test.jaffle_mini.not_null_customers_customer_id.5c9bf9911d": [
+   "model.jaffle_mini.customers"
+  ],
+  "test.jaffle_mini.not_null_stg_customers_customer_id.e2cfb1f9aa": [
+   "model.jaffle_mini.stg_customers"
+  ],
+  "test.jaffle_mini.not_null_stg_orders_order_id.81cfe2fe64": [
+   "model.jaffle_mini.stg_orders"
+  ],
+  "test.jaffle_mini.relationships_stg_orders_customer_id__customer_id__ref_stg_customers_.430bf21500": [
+   "model.jaffle_mini.stg_customers",
+   "model.jaffle_mini.stg_orders"
+  ],
+  "test.jaffle_mini.unique_customers_customer_id.c5af1ff4b1": [
+   "model.jaffle_mini.customers"
+  ],
+  "test.jaffle_mini.unique_stg_customers_customer_id.c7614daada": [
+   "model.jaffle_mini.stg_customers"
+  ],
+  "test.jaffle_mini.unique_stg_orders_order_id.e3b841c71a": [
+   "model.jaffle_mini.stg_orders"
+  ]
+ },
+ "sources": {
+  "source.jaffle_mini.app.events": {
+   "columns": {},
+   "config": {},
+   "database": "analytics",
+   "description": "Raw events",
+   "name": "events",
+   "original_file_path": "models/sources.yml",
+   "package_name": "jaffle_mini",
+   "relation_name": "\"analytics\".\"raw\".\"events\"",
+   "resource_type": "source",
+   "schema": "raw",
+   "source_name": "app",
+   "tags": [],
+   "unique_id": "source.jaffle_mini.app.events"
+  }
+ }
+}

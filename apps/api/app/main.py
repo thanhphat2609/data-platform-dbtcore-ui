@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 
-from .api import connections, environments, github, jobs, projects, runs, tokens
+from .api import connections, environments, github, jobs, lineage, projects, runs, tokens
 from .api.deps import new_id
 from .auth import require_token
 from .config import Settings
@@ -71,7 +71,7 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    for module in (connections, projects, environments, jobs, runs, tokens):
+    for module in (connections, projects, environments, jobs, runs, lineage, tokens):
         app.include_router(module.router, dependencies=[Depends(require_token)])
     # Its status route takes a token; its webhook is verified by GitHub's signature instead.
     app.include_router(github.router)

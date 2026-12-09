@@ -12,9 +12,11 @@ jobs whose `next_run_at` has passed, and for each one:
    pile up.
 4. otherwise creates a run with trigger "schedule" and hands it to the RunManager.
 """
+
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
@@ -22,8 +24,8 @@ from uuid import uuid4
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from ..db.models import Environment, Job
-from ..runs.create import job_is_active, new_run
+from ..db.models import Job
+from ..runs.create import job_is_active, new_job_run
 from ..runs.manager import RunManager
 from .schedule import as_utc, next_fire
 
@@ -31,8 +33,13 @@ log = logging.getLogger("dbtui.scheduler")
 
 
 class Scheduler:
-    def __init__(self, sessions: sessionmaker[Session], manager: RunManager,
-                 poll_seconds: float = 30, grace: timedelta = timedelta(minutes=10)) -> None:
+    def __init__(
+        self,
+        sessions: sessionmaker[Session],
+        manager: RunManager,
+        poll_seconds: float = 30,
+        grace: timedelta = timedelta(minutes=10),
+    ) -> None:
         self._sessions = sessions
         self._manager = manager
         self._poll = poll_seconds
@@ -45,10 +52,8 @@ class Scheduler:
     async def stop(self) -> None:
         if self._task:
             self._task.cancel()
-            try:
+            with contextlib.suppress(asyncio.CancelledError):
                 await self._task
-            except asyncio.CancelledError:
-                pass
 
     async def _loop(self) -> None:
         while True:
@@ -74,9 +79,12 @@ class Scheduler:
             for job in due:
                 planned = job.next_run_at
                 following = next_fire(job.schedule_cron, job.schedule_timezone, now)
-                claimed = s.execute(
-                    update(Job).where(Job.id == job.id, Job.next_run_at == planned).values(next_run_at=following)
-                ).rowcount == 1
+                claimed = (
+                    s.execute(
+                        update(Job).where(Job.id == job.id, Job.next_run_at == planned).values(next_run_at=following)
+                    ).rowcount
+                    == 1
+                )
                 s.commit()
                 if not claimed:
                     continue  # another process took this tick
@@ -87,8 +95,7 @@ class Scheduler:
                 if job_is_active(s, job.id):
                     log.info("job %s: previous run still active, skipping this tick", job.name)
                     continue
-                env = s.get(Environment, job.environment_id)
-                run = new_run(s, uuid4().hex[:12], env, job.steps, "schedule", job)
+                run = new_job_run(s, uuid4().hex[:12], job, "schedule")
                 s.commit()
                 started.append(run.id)
                 log.info("job %s: started scheduled run %s", job.name, run.id)

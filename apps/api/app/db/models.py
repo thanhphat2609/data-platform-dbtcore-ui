@@ -3,13 +3,27 @@
 Connection   warehouse credentials, created in the UI (secrets encrypted)
 Project      a git repository + the folder that holds dbt_project.yml
 Environment  a project's deploy target (e.g. qa, prod): branch + connection + schema
-Job          saved dbt steps for one environment, optionally on a cron schedule
-Run          one execution of dbt steps in one environment (from a job or ad hoc)
+Job          saved dbt tasks (a DAG) for one environment, on a schedule, GitHub events or other jobs
+JobDependency  "run this job after those jobs succeed" (edges between jobs)
+Run          one execution of a job's tasks in one environment (from a job or ad hoc)
+RunTask      one task of a run: its command, dependencies and outcome
 ApiToken     an API token created in the UI (only its SHA-256 hash is stored)
 """
+
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, TypeDecorator, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    TypeDecorator,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -91,7 +105,12 @@ class Job(Base):
     project_id: Mapped[str] = mapped_column(ForeignKey("projects.id"), index=True)
     environment_id: Mapped[str] = mapped_column(ForeignKey("environments.id"), index=True)
     name: Mapped[str] = mapped_column(String(64))
-    steps: Mapped[list[list[str]]] = mapped_column(JSON)  # dbt commands, run in order
+    steps: Mapped[list[list[str]]] = mapped_column(JSON)  # tasks' commands in order (older clients)
+    # [{key, command, depends_on, retries, retry_delay_seconds}], see app/jobs/dag.py
+    tasks: Mapped[list[dict]] = mapped_column(JSON)
+    max_parallel: Mapped[int] = mapped_column(Integer, default=2)  # tasks run at the same time
+    # Upstream jobs must have succeeded after this moment to start the job again ("run after").
+    deps_since: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
     schedule_cron: Mapped[str | None] = mapped_column(String(100), nullable=True)
     schedule_timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     schedule_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -104,6 +123,13 @@ class Job(Base):
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
 
 
+class JobDependency(Base):
+    __tablename__ = "job_dependencies"
+
+    job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), primary_key=True)
+    upstream_job_id: Mapped[str] = mapped_column(ForeignKey("jobs.id"), primary_key=True, index=True)
+
+
 class Run(Base):
     __tablename__ = "runs"
 
@@ -113,8 +139,10 @@ class Run(Base):
     command: Mapped[list[str]] = mapped_column(JSON)  # the first step (kept for older clients)
     steps: Mapped[list[list[str]] | None] = mapped_column(JSON, nullable=True)  # NULL on runs before 0002
     status: Mapped[str] = mapped_column(String(20), index=True)
-    # "api", "ui", "schedule", "pull_request" or "merge"
+    # "api", "ui", "schedule", "pull_request", "merge" or "dependency"
     trigger: Mapped[str] = mapped_column(String(20))
+    triggered_by_run_id: Mapped[str | None] = mapped_column(String(32), nullable=True)  # upstream run
+    max_parallel: Mapped[int] = mapped_column(Integer, default=1)
     git_branch: Mapped[str] = mapped_column(String(200))  # as configured when the run started
     git_sha: Mapped[str | None] = mapped_column(String(64), nullable=True)  # what was checked out
     # GitHub-triggered runs check out this commit (not the branch tip) ...
@@ -128,6 +156,27 @@ class Run(Base):
     exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow, index=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class RunTask(Base):
+    __tablename__ = "run_tasks"
+    __table_args__ = (UniqueConstraint("run_id", "key"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    key: Mapped[str] = mapped_column(String(40))
+    command: Mapped[list[str]] = mapped_column(JSON)
+    depends_on: Mapped[list[str]] = mapped_column(JSON)
+    retries: Mapped[int] = mapped_column(Integer, default=0)
+    retry_delay_seconds: Mapped[int] = mapped_column(Integer, default=30)
+    # pending, running, success, failed, upstream_failed or cancelled
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    exit_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
     started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
     finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 

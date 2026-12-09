@@ -2,22 +2,22 @@
  * Light values: generated with ui-ux-pro-max-skill (see docs/design/design-system.md).
  * Dark values + run-status colors: ours. Edit here, not in components. */
 :root {
-  --color-primary: #1E40AF;
-  --color-on-primary: #FFFFFF;
-  --color-secondary: #3B82F6;
+  --color-primary: #1e40af;
+  --color-on-primary: #ffffff;
+  --color-secondary: #3b82f6;
   --color-on-secondary: #000000;
-  --color-accent: #D97706;
+  --color-accent: #d97706;
   --color-on-accent: #000000;
-  --color-background: #F8FAFC;
-  --color-foreground: #0F172A; /* ours: generated #1E3A8A is too blue for body text */
-  --color-card: #FFFFFF;
-  --color-card-foreground: #0F172A;
-  --color-muted: #E9EEF6;
+  --color-background: #f8fafc;
+  --color-foreground: #0f172a; /* ours: generated #1E3A8A is too blue for body text */
+  --color-card: #ffffff;
+  --color-card-foreground: #0f172a;
+  --color-muted: #e9eef6;
   --color-muted-foreground: #475569;
-  --color-border: #DBEAFE;
-  --color-destructive: #DC2626;
-  --color-on-destructive: #FFFFFF;
-  --color-ring: #1E40AF;
+  --color-border: #dbeafe;
+  --color-destructive: #dc2626;
+  --color-on-destructive: #ffffff;
+  --color-ring: #1e40af;
   --font-heading: "Fira Code", monospace;
   --font-body: "Fira Sans", sans-serif;
   --space-xs: 4px;
@@ -31,54 +31,53 @@
 
 /* === COMPONENTS === */
 :root {
-
 }
 
 /* Run status (used for badges: always paired with an icon + text, never color alone) */
 :root {
-  --status-success: #15803D;
-  --status-failed: #DC2626;
-  --status-running: #1E40AF;
+  --status-success: #15803d;
+  --status-failed: #dc2626;
+  --status-running: #1e40af;
   --status-queued: #475569;
-  --status-cancelled: #B45309;
+  --status-cancelled: #b45309;
 }
 
 /* Log console: dark in both themes, like a terminal. ANSI colors are dbt's output colors. */
 :root {
-  --log-background: #0B1220;
-  --log-foreground: #E2E8F0;
-  --log-platform: #93C5FD;
-  --ansi-red: #F87171;
-  --ansi-green: #4ADE80;
-  --ansi-yellow: #FBBF24;
-  --ansi-blue: #60A5FA;
-  --ansi-cyan: #22D3EE;
-  --ansi-dim: #94A3B8;
+  --log-background: #0b1220;
+  --log-foreground: #e2e8f0;
+  --log-platform: #93c5fd;
+  --ansi-red: #f87171;
+  --ansi-green: #4ade80;
+  --ansi-yellow: #fbbf24;
+  --ansi-blue: #60a5fa;
+  --ansi-cyan: #22d3ee;
+  --ansi-dim: #94a3b8;
 }
 
 /* Dark mode: default when the OS asks for it; data tools are used for long sessions. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-primary: #60A5FA;
-    --color-on-primary: #0B1220;
-    --color-secondary: #3B82F6;
-    --color-accent: #F59E0B;
-    --color-on-accent: #0B1220;
-    --color-background: #0B1220;
-    --color-foreground: #E2E8F0;
-    --color-card: #111A2E;
-    --color-card-foreground: #E2E8F0;
-    --color-muted: #18233B;
-    --color-muted-foreground: #94A3B8;
-    --color-border: #22304D;
-    --color-ring: #60A5FA;
-    --status-success: #4ADE80;
-    --status-failed: #F87171;
-    --status-running: #60A5FA;
-    --status-queued: #94A3B8;
-    --status-cancelled: #FBBF24;
-    --log-background: #060B16;
-    --color-destructive: #F87171;
-    --color-on-destructive: #0B1220;
+    --color-primary: #60a5fa;
+    --color-on-primary: #0b1220;
+    --color-secondary: #3b82f6;
+    --color-accent: #f59e0b;
+    --color-on-accent: #0b1220;
+    --color-background: #0b1220;
+    --color-foreground: #e2e8f0;
+    --color-card: #111a2e;
+    --color-card-foreground: #e2e8f0;
+    --color-muted: #18233b;
+    --color-muted-foreground: #94a3b8;
+    --color-border: #22304d;
+    --color-ring: #60a5fa;
+    --status-success: #4ade80;
+    --status-failed: #f87171;
+    --status-running: #60a5fa;
+    --status-queued: #94a3b8;
+    --status-cancelled: #fbbf24;
+    --log-background: #060b16;
+    --color-destructive: #f87171;
+    --color-on-destructive: #0b1220;
   }
 }

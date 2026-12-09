@@ -60,16 +60,22 @@ def _out(conn: Connection, box: SecretBox) -> ConnectionOut:
     except SecretsUnavailable:
         names = []
     return ConnectionOut(
-        id=conn.id, name=conn.name, adapter=conn.adapter, config=conn.config, secrets_set=names,
-        created_at=conn.created_at, updated_at=conn.updated_at,
+        id=conn.id,
+        name=conn.name,
+        adapter=conn.adapter,
+        config=conn.config,
+        secrets_set=names,
+        created_at=conn.created_at,
+        updated_at=conn.updated_at,
     )
 
 
 @router.get("/adapters", response_model=list[AdapterOut])
 def list_adapters() -> list[AdapterOut]:
     return [
-        AdapterOut(type=a.type, label=a.label, schema_field=a.schema_field,
-                   fields=[FieldOut(**f.__dict__) for f in a.fields])
+        AdapterOut(
+            type=a.type, label=a.label, schema_field=a.schema_field, fields=[FieldOut(**f.__dict__) for f in a.fields]
+        )
         for a in ADAPTERS.values()
     ]
 
@@ -81,7 +87,9 @@ def list_connections(s: Session = Depends(get_session), st: Settings = Depends(g
 
 
 @router.post("/connections", response_model=ConnectionOut, status_code=201)
-def create_connection(body: ConnectionIn, s: Session = Depends(get_session), st: Settings = Depends(get_settings)) -> ConnectionOut:
+def create_connection(
+    body: ConnectionIn, s: Session = Depends(get_session), st: Settings = Depends(get_settings)
+) -> ConnectionOut:
     try:
         check_project_name(body.name)
         adapter = get_adapter(body.adapter)
@@ -90,8 +98,9 @@ def create_connection(body: ConnectionIn, s: Session = Depends(get_session), st:
         if missing:
             raise ValueError(f"Missing: {', '.join(missing)}")
         box = SecretBox(st.secret_key)
-        conn = Connection(id=new_id(), name=body.name, adapter=adapter.type, config=config,
-                          secrets_encrypted=box.encrypt(secrets))
+        conn = Connection(
+            id=new_id(), name=body.name, adapter=adapter.type, config=config, secrets_encrypted=box.encrypt(secrets)
+        )
     except (ValueError, SecretsUnavailable) as exc:
         raise unprocessable(ValueError(str(exc))) from None
     s.add(conn)
@@ -103,8 +112,9 @@ def create_connection(body: ConnectionIn, s: Session = Depends(get_session), st:
 
 
 @router.patch("/connections/{conn_id}", response_model=ConnectionOut)
-def update_connection(conn_id: str, body: ConnectionPatch, s: Session = Depends(get_session),
-                      st: Settings = Depends(get_settings)) -> ConnectionOut:
+def update_connection(
+    conn_id: str, body: ConnectionPatch, s: Session = Depends(get_session), st: Settings = Depends(get_settings)
+) -> ConnectionOut:
     conn = s.get(Connection, conn_id)
     if conn is None:
         raise not_found("Connection")

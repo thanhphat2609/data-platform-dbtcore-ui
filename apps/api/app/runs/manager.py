@@ -1,16 +1,19 @@
 """RunManager: takes queued runs to completion.
 
 One manager per API process. A run goes queued -> running -> success | failed | cancelled.
-A run executes its steps (dbt commands) in order, one container each, in one checkout,
-and stops at the first step that fails.
+A run checks out its code once (execution.py), then executes its tasks as a DAG, one container
+per task, independent tasks in parallel (orchestrator.py, dag_executor.py).
+Runs of one job wait for each other (pull request runs excepted), so they never overlap.
 Its output (git checkout + dbt) is appended to one log file, which is what the log endpoint
 follows, so a reader can reconnect at any time and replay from the start.
 """
+
 from __future__ import annotations
 
 import asyncio
+import collections
+import contextlib
 import logging
-import os
 import shutil
 from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
@@ -20,18 +23,16 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from ..config import Settings
-from ..connections.adapters import get_adapter
-from ..connections.profiles import ProfileError, build_profiles, read_profile_name, write_profiles
-from ..connections.secrets import SecretBox, SecretsUnavailable
+from ..connections.secrets import SecretBox
 from ..db.models import Connection, Environment, Project, Run
-from ..runner.base import Runner, RunSpec, RunStatus
-from ..git.access import AccessError, resolve_access
-from .checkout import CheckoutError, Git
+from ..runner.base import Runner, RunStatus
+from .dag_executor import overall
+from .execution import PrepareError, prepare
+from .orchestrator import RunTasks
+from .tasks_store import TaskStore, load_tasks
 
 log = logging.getLogger("dbtui.runs")
-
-ARTIFACTS = ("run_results.json", "manifest.json")
-PACKAGE_FILES = ("packages.yml", "dependencies.yml")
+Listener = Callable[[str], Awaitable[None]]
 
 
 def _now() -> datetime:
@@ -39,18 +40,30 @@ def _now() -> datetime:
 
 
 class RunManager:
-    def __init__(self, settings: Settings, runner: Runner, sessions: sessionmaker[Session], github=None) -> None:  # noqa: ANN001
+    def __init__(
+        self,
+        settings: Settings,
+        runner: Runner,
+        sessions: sessionmaker[Session],
+        github=None,  # noqa: ANN001  GitHubApp or None
+    ) -> None:
         self._settings = settings
         self._github = github  # GitHubApp or None: installation tokens for "github_app" projects
         self._secrets = SecretBox(settings.secret_key)
         self._runner = runner
         self._sessions = sessions
         self._slots = asyncio.Semaphore(settings.max_concurrent_runs)
+        self._store = TaskStore(sessions)
         self._tasks: dict[str, asyncio.Task[None]] = {}
-        self._cancel_requested: set[str] = set()
+        self._cancel: dict[str, asyncio.Event] = {}
+        self._executing: dict[str, RunTasks] = {}
+        # Runs of one job take turns in the order they were submitted (pull request runs excepted).
+        self._turns: dict[str, collections.deque[asyncio.Event]] = {}
+        self._admission = asyncio.Lock()  # runs join their job's line in submit order
         self._stopping: set[asyncio.Task[None]] = set()
-        # Called with the run id when a run is queued, starts and finishes (GitHub checks).
-        self._listeners: list[Callable[[str], Awaitable[None]]] = []
+        # Called with the run id when a run is queued, starts and finishes (GitHub checks,
+        # jobs that run after this one).
+        self._listeners: list[Listener] = []
         self._notifying: set[asyncio.Task[None]] = set()
 
     # ---- lifecycle -------------------------------------------------------------------------
@@ -63,10 +76,12 @@ class RunManager:
             ids = list(s.scalars(select(Run.id).where(Run.status.in_(active))))
             if ids:
                 s.execute(
-                    update(Run).where(Run.id.in_(ids), Run.status.in_(active))
+                    update(Run)
+                    .where(Run.id.in_(ids), Run.status.in_(active))
                     .values(status=RunStatus.FAILED, error="Interrupted: the API restarted", finished_at=_now())
                 )
-            return ids
+        self._store.cancel_unfinished(ids, "Interrupted: the API restarted")
+        return ids
 
     def notify(self, run_ids: list[str]) -> None:
         """Tell listeners about runs changed outside the manager (e.g. recovered ones)."""
@@ -81,7 +96,7 @@ class RunManager:
         if self._notifying:  # let final status updates reach GitHub, briefly
             await asyncio.wait(set(self._notifying), timeout=10)
 
-    def add_listener(self, listener: Callable[[str], Awaitable[None]]) -> None:
+    def add_listener(self, listener: Listener) -> None:
         self._listeners.append(listener)
 
     def _notify(self, run_id: str) -> None:
@@ -97,25 +112,25 @@ class RunManager:
 
     def submit(self, run_id: str) -> None:
         """Start a queued run. Must be called from the event loop (an async endpoint)."""
+        self._cancel[run_id] = asyncio.Event()
         task = asyncio.get_running_loop().create_task(self._execute(run_id), name=f"run-{run_id}")
         self._tasks[run_id] = task
-        task.add_done_callback(lambda _t: self._tasks.pop(run_id, None))
+        task.add_done_callback(lambda _t: (self._tasks.pop(run_id, None), self._cancel.pop(run_id, None)))
         self._notify(run_id)
 
     async def cancel(self, run_id: str) -> bool:
         """Request cancellation. Returns False if the run is not active in this process."""
         if run_id not in self._tasks:
             return False
-        self._cancel_requested.add(run_id)
-        self._stop_container(run_id)  # no-op if the container has not started yet
+        self._cancel[run_id].set()
+        executing = self._executing.get(run_id)
+        if executing:
+            # Stopping can take a while (an image pull, docker stop's grace period), so it runs
+            # in the background and the caller returns at once.
+            task = asyncio.get_running_loop().create_task(executing.stop_all())
+            self._stopping.add(task)
+            task.add_done_callback(self._stopping.discard)
         return True
-
-    def _stop_container(self, run_id: str) -> None:
-        # Stopping can take a while (an image pull, docker stop's grace period), so it runs in
-        # the background and the caller returns at once.
-        task = asyncio.get_running_loop().create_task(self._runner.cancel(run_id))
-        self._stopping.add(task)
-        task.add_done_callback(self._stopping.discard)
 
     async def wait(self, run_id: str) -> None:
         task = self._tasks.get(run_id)
@@ -149,6 +164,37 @@ class RunManager:
         with self._sessions.begin() as s:
             s.execute(update(Run).where(Run.id == run_id).values(**values))
 
+    def _load(self, run_id: str) -> tuple[Run, Environment, Project, Connection]:
+        with self._sessions() as s:
+            return tuple(
+                s.execute(
+                    select(Run, Environment, Project, Connection)
+                    .join(Environment, Run.environment_id == Environment.id)
+                    .join(Project, Environment.project_id == Project.id)
+                    .join(Connection, Environment.connection_id == Connection.id)
+                    .where(Run.id == run_id)
+                ).one()
+            )
+
+    def _join_line(self, run: Run) -> asyncio.Event | None:
+        """Queue behind earlier runs of the same job; the event is set when it is this run's turn."""
+        if not run.job_id or run.pull_request:
+            return None
+        line = self._turns.setdefault(run.job_id, collections.deque())
+        turn = asyncio.Event()
+        line.append(turn)
+        if len(line) == 1:
+            turn.set()
+        return turn
+
+    def _leave_line(self, job_id: str, turn: asyncio.Event) -> None:
+        line = self._turns[job_id]
+        line.remove(turn)
+        if line:
+            line[0].set()
+        else:
+            del self._turns[job_id]
+
     async def _execute(self, run_id: str) -> None:
         self._settings.logs_path.mkdir(parents=True, exist_ok=True)
         run_dir = self._settings.workspace_path / run_id  # repo/ + profiles/, deleted afterwards
@@ -158,159 +204,91 @@ class RunManager:
                 out.write(line + "\n")
                 out.flush()
 
+            turn: asyncio.Event | None = None
             try:
-                async with self._slots:
-                    if run_id in self._cancel_requested:
-                        await asyncio.to_thread(self._set, run_id, status=RunStatus.CANCELLED, finished_at=_now())
+                async with self._admission:
+                    rows = await asyncio.to_thread(self._load, run_id)
+                    job_id, turn = rows[0].job_id, self._join_line(rows[0])
+                if turn and not turn.is_set():
+                    say("[dbtui] Waiting for the job's previous run to finish")
+                    await _either(turn, self._cancel[run_id])
+                async with self._slots if not self._cancel[run_id].is_set() else contextlib.nullcontext():
+                    if self._cancel[run_id].is_set():
+                        await asyncio.to_thread(self._finish, run_id, RunStatus.CANCELLED)
                         say("[dbtui] Cancelled before it started")
                         return
                     await asyncio.to_thread(self._set, run_id, status=RunStatus.RUNNING, started_at=_now())
                     self._notify(run_id)
-                    await self._run(run_id, run_dir, say)
+                    await self._run(run_id, await asyncio.to_thread(self._load, run_id), run_dir, say)
             except Exception as exc:  # anything unexpected ends the run as failed, never hangs it
                 log.exception("run %s crashed", run_id)
                 say(f"[dbtui] Internal error: {exc}")
-                await asyncio.to_thread(
-                    self._set, run_id, status=RunStatus.FAILED, error=f"Internal error: {exc}", finished_at=_now()
-                )
+                await asyncio.to_thread(self._finish, run_id, RunStatus.FAILED, error=f"Internal error: {exc}")
             finally:
-                self._cancel_requested.discard(run_id)
+                if turn:
+                    self._leave_line(job_id, turn)
+                self._executing.pop(run_id, None)
                 shutil.rmtree(run_dir, ignore_errors=True)
                 self._notify(run_id)  # the final status is stored by now
 
-    def _fail(self, run_id: str, error: str) -> None:
-        self._set(run_id, status=RunStatus.FAILED, error=error, finished_at=_now())
+    def _finish(self, run_id: str, status: RunStatus, **values: object) -> None:
+        self._set(run_id, status=status, finished_at=_now(), **values)
+        self._store.cancel_unfinished([run_id], "The run ended before this task ran")
 
-    async def _run(self, run_id: str, run_dir: Path, say) -> None:  # noqa: ANN001
-        with self._sessions() as s:
-            run, env, project, conn = s.execute(
-                select(Run, Environment, Project, Connection)
-                .join(Environment, Run.environment_id == Environment.id)
-                .join(Project, Environment.project_id == Project.id)
-                .join(Connection, Environment.connection_id == Connection.id)
-                .where(Run.id == run_id)
-            ).one()
-
-        checkout_dir = run_dir / "repo"
-        say(f"[dbtui] Environment '{env.name}' of project '{project.name}', connection '{conn.name}'")
-        if run.pull_request:
-            say(f"[dbtui] Pull request #{run.pull_request} into {run.git_branch}")
-        what = run.requested_sha[:12] if run.requested_sha else run.git_branch
-        say(f"[dbtui] Cloning {project.git_url} ({what})")
+    async def _run(self, run_id: str, rows: tuple, run_dir: Path, say) -> None:  # noqa: ANN001
+        run = rows[0]
+        tasks = await asyncio.to_thread(self._store.ensure, run_id, run.steps or [run.command])
         try:
-            access = await resolve_access(project, self._secrets, self._github)
-            async with Git(project.git_url, access, run_dir, self._settings.known_hosts_path) as git:
-                sha = await git.clone(checkout_dir, run.git_branch, run.requested_sha, run.pull_request)
-        except AccessError as exc:
-            say(f"[dbtui] Repository access: {exc}")
-            await asyncio.to_thread(self._fail, run_id, "Repository access failed")
+            prepared = await prepare(self._settings, self._secrets, self._github, rows, run_dir, say)
+        except PrepareError as exc:
+            say(f"[dbtui] {exc.detail}")
+            await asyncio.to_thread(self._finish, run_id, RunStatus.FAILED, error=str(exc))
             return
-        except CheckoutError as exc:
-            say(f"[dbtui] Checkout failed: {exc}")
-            await asyncio.to_thread(self._fail, run_id, "Checkout failed")
-            return
-        say(f"[dbtui] Checked out {sha[:12]}")
-        await asyncio.to_thread(self._set, run_id, git_sha=sha)
-
-        project_dir = checkout_dir / project.subdir if project.subdir else checkout_dir
-        if not (project_dir / "dbt_project.yml").is_file():
-            say(f"[dbtui] No dbt_project.yml in '{project.subdir or '.'}'")
-            await asyncio.to_thread(self._fail, run_id, "dbt_project.yml not found")
-            return
-
-        try:
-            adapter = get_adapter(conn.adapter)
-            profile_name = read_profile_name(project_dir)
-            secrets = self._secrets.decrypt(conn.secrets_encrypted)
-        except (ValueError, ProfileError, SecretsUnavailable) as exc:
-            say(f"[dbtui] {exc}")
-            await asyncio.to_thread(self._fail, run_id, str(exc))
-            return
-        schema = run.target_schema or env.target_schema  # pull request runs have their own
-        profiles_text, secret_env = build_profiles(
-            profile_name, env.name, adapter, conn.config, secrets, schema, env.threads
-        )
-        profiles_dir = run_dir / "profiles"
-        write_profiles(profiles_dir, profiles_text)
-        say(f"[dbtui] Using profile '{profile_name}', target '{env.name}', schema '{schema}'")
-        image = self._settings.image_overrides.get(adapter.type, adapter.default_image)
-
-        if run_id in self._cancel_requested:  # cancelled while cloning
+        await asyncio.to_thread(self._set, run_id, git_sha=prepared.sha)
+        if self._cancel[run_id].is_set():  # cancelled while cloning
             say("[dbtui] Cancelled")
-            await asyncio.to_thread(self._set, run_id, status=RunStatus.CANCELLED, finished_at=_now())
+            await asyncio.to_thread(self._finish, run_id, RunStatus.CANCELLED)
             return
 
-        steps = [list(step) for step in (run.steps or [run.command])]
-        if any((project_dir / f).is_file() for f in PACKAGE_FILES) and steps[0][0] != "deps":
+        if prepared.has_packages and not any(t["command"][0] == "deps" for t in tasks):
             say("[dbtui] Project has packages: running dbt deps first")
-            steps.insert(0, ["deps"])
+            roots = [t["key"] for t in tasks if not t["depends_on"]]
+            await asyncio.to_thread(self._store.add_auto_deps, run_id, roots)
+            tasks = await asyncio.to_thread(self._store.ensure, run_id)
+        if len(tasks) > 1:
+            say(f"[dbtui] {len(tasks)} tasks, up to {run.max_parallel} at a time")
 
-        passthrough = {n: os.environ[n] for n in self._settings.passthrough_names if n in os.environ}
-        deadline = asyncio.get_running_loop().time() + self._settings.run_timeout_seconds
-        exit_code: int | None = None
-        status, error = RunStatus.SUCCESS, None
-        for number, step in enumerate(steps, start=1):
-            if run_id in self._cancel_requested:
-                status = RunStatus.CANCELLED
-                break
-            spec = RunSpec(
-                run_id=run_id, project_dir=str(project_dir), command=step,
-                image=image, profiles_dir=str(profiles_dir), env={**passthrough, **secret_env},
-            )
-            say(f"[dbtui] Step {number}/{len(steps)}: dbt {' '.join(step)} ({image})")
-            exit_code, timed_out = await self._run_step(spec, deadline, say)
-            if timed_out:
-                status, error = RunStatus.FAILED, "Timed out"
-                break
-            if exit_code != 0:
-                if run_id in self._cancel_requested:
-                    status = RunStatus.CANCELLED
-                else:
-                    where = f" (step {number} of {len(steps)})" if len(steps) > 1 else ""
-                    status, error = RunStatus.FAILED, f"dbt {step[0]} exited with code {exit_code}{where}"
-                    if number < len(steps):
-                        say(f"[dbtui] Step {number} failed: skipping the remaining {len(steps) - number} step(s)")
-                break
-        else:
-            # A cancel that arrives after the last step finished does not undo a successful run.
-            if run_id in self._cancel_requested:
-                say("[dbtui] Cancel requested, but dbt had already finished")
-
-        self._save_artifacts(run_id, project_dir)
-        say(f"[dbtui] Finished: {status}")
-        await asyncio.to_thread(
-            self._set, run_id, status=status, exit_code=exit_code, error=error, finished_at=_now()
+        executing = RunTasks(
+            self._settings, self._runner, self._store, run_id, prepared, tasks, self._cancel[run_id], say
         )
+        self._executing[run_id] = executing
+        statuses = await executing.run(max(1, run.max_parallel))
+        status, error = RunStatus(overall(statuses)), None
+        if executing.timed_out:
+            status, error = RunStatus.FAILED, "Timed out"
+        elif status == RunStatus.FAILED:
+            failed = [k for k, v in statuses.items() if v == "failed"]
+            error = executing.errors.get(failed[0], "failed") if failed else "failed"
+            if len(tasks) > 1:
+                error += f" (task {', '.join(failed)})"
+        elif self._cancel[run_id].is_set() and status == RunStatus.SUCCESS:
+            # A cancel that arrives after the last task finished does not undo a successful run.
+            say("[dbtui] Cancel requested, but dbt had already finished")
+        exit_code = 0 if status == RunStatus.SUCCESS else await asyncio.to_thread(self._last_exit_code, run_id)
+        say(f"[dbtui] Finished: {status}")
+        await asyncio.to_thread(self._finish, run_id, status, exit_code=exit_code, error=error)
 
-    async def _run_step(self, spec: RunSpec, deadline: float, say) -> tuple[int, bool]:  # noqa: ANN001
-        """Run one dbt command in its own container. Returns (exit code, timed out)."""
-        run_id = spec.run_id
-        await self._runner.start(spec)
-        if run_id in self._cancel_requested:  # cancel arrived while the container was starting
-            self._stop_container(run_id)
+    def _last_exit_code(self, run_id: str) -> int | None:
+        with self._sessions() as s:
+            codes = [t.exit_code for t in load_tasks(s, run_id) if t.exit_code not in (None, 0)]
+            return codes[-1] if codes else None
 
-        async def pump() -> None:
-            async for line in self._runner.logs(run_id):
-                say(line)
 
-        # Output is drained in its own task until the process ends, even after a timeout:
-        # an unread pipe could otherwise block the docker CLI and the run would never finish.
-        pump_task = asyncio.create_task(pump())
-        remaining = max(0.0, deadline - asyncio.get_running_loop().time())
-        done, _ = await asyncio.wait({pump_task}, timeout=remaining)
-        timed_out = not done
-        if timed_out:
-            say(f"[dbtui] Timed out after {self._settings.run_timeout_seconds}s, stopping")
-            await self._runner.cancel(run_id)
-            await pump_task
-        result = await self._runner.wait(run_id)
-        return result.exit_code, timed_out
-
-    def _save_artifacts(self, run_id: str, project_dir: Path) -> None:
-        """Keep dbt's run_results.json and manifest.json; the checkout itself is deleted."""
-        target = project_dir / "target"
-        dest = self._settings.artifacts_path / run_id
-        for name in ARTIFACTS:
-            if (target / name).is_file():
-                dest.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(target / name, dest / name)
+async def _either(*events: asyncio.Event) -> None:
+    """Wait until one of the events is set."""
+    waits = [asyncio.ensure_future(e.wait()) for e in events]
+    try:
+        await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for w in waits:
+            w.cancel()

@@ -11,6 +11,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  structure:
+    # Short lines, small files, consistent formatting (scripts/check_structure.py, ruff, prettier).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: python3 scripts/check_structure.py
+      - name: ruff (lint + format)
+        working-directory: apps/api
+        run: uvx ruff@0.17.6 check . && uvx ruff@0.17.6 format --check .
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: apps/web/package-lock.json }
+      - name: prettier
+        working-directory: apps/web
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1" }
+        run: npm ci --no-audit --no-fund && npm run lint
+
   api:
     # Unit and API tests on both databases (ADR 0004: SQLite non-prod, PostgreSQL prod).
     runs-on: ubuntu-latest

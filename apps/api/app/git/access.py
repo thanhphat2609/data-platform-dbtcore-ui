@@ -11,6 +11,7 @@
 SSH host keys: the first connection to a host records its key in ``data_dir/ssh/known_hosts``
 (accept-new); a changed key is refused afterwards. Pin keys up front by writing that file.
 """
+
 from __future__ import annotations
 
 import base64
@@ -107,12 +108,14 @@ def git_env(url: str, access: GitAccess | None, secret_dir: Path, known_hosts: P
         parts = urlsplit(url)
         origin = f"{parts.scheme}://{parts.netloc}/"
         basic = base64.b64encode(f"{access.username}:{access.token}".encode()).decode()
-        env.update({
-            "GIT_CONFIG_COUNT": "1",
-            # Scoped to the repository's origin, so a redirect elsewhere never receives it.
-            "GIT_CONFIG_KEY_0": f"http.{origin}.extraHeader",
-            "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}",
-        })
+        env.update(
+            {
+                "GIT_CONFIG_COUNT": "1",
+                # Scoped to the repository's origin, so a redirect elsewhere never receives it.
+                "GIT_CONFIG_KEY_0": f"http.{origin}.extraHeader",
+                "GIT_CONFIG_VALUE_0": f"Authorization: Basic {basic}",
+            }
+        )
     if access.ssh_private_key:
         secret_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
         key_file = secret_dir / "id_deploy"
@@ -120,12 +123,23 @@ def git_env(url: str, access: GitAccess | None, secret_dir: Path, known_hosts: P
         with os.fdopen(fd, "w") as f:
             f.write(access.ssh_private_key.rstrip("\n") + "\n")
         known_hosts.parent.mkdir(parents=True, exist_ok=True)
-        env["GIT_SSH_COMMAND"] = " ".join([
-            "ssh", "-i", shlex.quote(str(key_file)),
-            "-o", "IdentitiesOnly=yes", "-o", "IdentityAgent=none", "-o", "BatchMode=yes",
-            "-o", "StrictHostKeyChecking=accept-new",
-            "-o", f"UserKnownHostsFile={shlex.quote(str(known_hosts))}",
-        ])
+        env["GIT_SSH_COMMAND"] = " ".join(
+            [
+                "ssh",
+                "-i",
+                shlex.quote(str(key_file)),
+                "-o",
+                "IdentitiesOnly=yes",
+                "-o",
+                "IdentityAgent=none",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "StrictHostKeyChecking=accept-new",
+                "-o",
+                f"UserKnownHostsFile={shlex.quote(str(known_hosts))}",
+            ]
+        )
     return env
 
 

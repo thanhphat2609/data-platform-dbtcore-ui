@@ -11,7 +11,12 @@ function BrowserToken() {
   async function save(e: FormEvent) {
     e.preventDefault();
     setToken(token.trim());
-    try { await api.projects(); setResult("ok"); } catch { setResult("bad"); }
+    try {
+      await api.projects();
+      setResult("ok");
+    } catch {
+      setResult("bad");
+    }
   }
 
   return (
@@ -24,11 +29,31 @@ function BrowserToken() {
       </header>
       <form className="card__body form-grid" onSubmit={save}>
         <Field label="API token" hint="A token from below, or one of DBTUI_API_TOKENS">
-          <input type="password" className="mono" value={token} onChange={(e) => setTokenValue(e.target.value)} autoComplete="off" />
+          <input
+            type="password"
+            className="mono"
+            value={token}
+            onChange={(e) => setTokenValue(e.target.value)}
+            autoComplete="off"
+          />
         </Field>
-        <div className="form-actions"><button className="btn btn--primary" type="submit">Save and test</button></div>
-        {result === "ok" && <p className="badge badge--success" role="status"><CheckCircle2 size={14} aria-hidden="true" />Token works</p>}
-        {result === "bad" && <p className="badge badge--failed" role="status"><XCircle size={14} aria-hidden="true" />Token rejected</p>}
+        <div className="form-actions">
+          <button className="btn btn--primary" type="submit">
+            Save and test
+          </button>
+        </div>
+        {result === "ok" && (
+          <p className="badge badge--success" role="status">
+            <CheckCircle2 size={14} aria-hidden="true" />
+            Token works
+          </p>
+        )}
+        {result === "bad" && (
+          <p className="badge badge--failed" role="status">
+            <XCircle size={14} aria-hidden="true" />
+            Token rejected
+          </p>
+        )}
       </form>
     </section>
   );
@@ -49,7 +74,9 @@ function ApiTokens() {
       setCopied(false);
       setName("");
       void tokens.reload();
-    } catch (err) { setError(err); }
+    } catch (err) {
+      setError(err);
+    }
   }
 
   async function copy() {
@@ -66,8 +93,13 @@ function ApiTokens() {
     <section className="card" aria-labelledby="api-tokens">
       <header className="card__header">
         <div>
-          <h2 id="api-tokens"><KeyRound size={16} aria-hidden="true" />API tokens</h2>
-          <p className="muted">For CI, Airflow and scripts: <code>Authorization: Bearer &lt;token&gt;</code>. Only a hash is stored.</p>
+          <h2 id="api-tokens">
+            <KeyRound size={16} aria-hidden="true" />
+            API tokens
+          </h2>
+          <p className="muted">
+            For CI, Airflow and scripts: <code>Authorization: Bearer &lt;token&gt;</code>. Only a hash is stored.
+          </p>
         </div>
       </header>
       <div className="card__body">
@@ -75,16 +107,24 @@ function ApiTokens() {
           <Field label="Name" hint="Who or what uses it, e.g. airflow-prod">
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
           </Field>
-          <div className="form-actions"><button className="btn btn--secondary" type="submit"><Plus size={14} aria-hidden="true" />Create token</button></div>
+          <div className="form-actions">
+            <button className="btn btn--secondary" type="submit">
+              <Plus size={14} aria-hidden="true" />
+              Create token
+            </button>
+          </div>
         </form>
         {created && (
           <div className="banner banner--notice" role="status">
             <div>
-              <p>Token <strong>{created.name}</strong> created. Copy it now: it is not shown again.</p>
+              <p>
+                Token <strong>{created.name}</strong> created. Copy it now: it is not shown again.
+              </p>
               <div className="reveal">
                 <code className="mono">{created.token}</code>
                 <button className="btn btn--secondary" type="button" onClick={() => void copy()}>
-                  <Copy size={14} aria-hidden="true" />{copied ? "Copied" : "Copy"}
+                  <Copy size={14} aria-hidden="true" />
+                  {copied ? "Copied" : "Copy"}
                 </button>
               </div>
             </div>
@@ -93,10 +133,21 @@ function ApiTokens() {
         <ErrorBanner error={tokens.error ?? error} />
       </div>
       {tokens.data?.length === 0 ? (
-        <div className="card__body"><Empty>No tokens yet.</Empty></div>
+        <div className="card__body">
+          <Empty>No tokens yet.</Empty>
+        </div>
       ) : (
         <table className="table table--inner">
-          <thead><tr><th>Name</th><th>Token</th><th>Created</th><th>Last used</th><th>Status</th><th /></tr></thead>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Token</th>
+              <th>Created</th>
+              <th>Last used</th>
+              <th>Status</th>
+              <th />
+            </tr>
+          </thead>
           <tbody>
             {tokens.data?.map((t) => (
               <tr key={t.id}>
@@ -105,13 +156,23 @@ function ApiTokens() {
                 <td className="muted nowrap">{ago(t.created_at)}</td>
                 <td className="muted nowrap">{t.last_used_at ? ago(t.last_used_at) : "Never"}</td>
                 <td>
-                  {t.revoked_at
-                    ? <span className="badge badge--cancelled"><Ban size={14} aria-hidden="true" />Revoked</span>
-                    : <span className="badge badge--success"><CheckCircle2 size={14} aria-hidden="true" />Active</span>}
+                  {t.revoked_at ? (
+                    <span className="badge badge--cancelled">
+                      <Ban size={14} aria-hidden="true" />
+                      Revoked
+                    </span>
+                  ) : (
+                    <span className="badge badge--success">
+                      <CheckCircle2 size={14} aria-hidden="true" />
+                      Active
+                    </span>
+                  )}
                 </td>
                 <td className="cell-actions">
                   {!t.revoked_at && (
-                    <button className="btn btn--ghost" type="button" onClick={() => revoke(t.id, t.name)}>Revoke</button>
+                    <button className="btn btn--ghost" type="button" onClick={() => revoke(t.id, t.name)}>
+                      Revoke
+                    </button>
                   )}
                 </td>
               </tr>
@@ -126,7 +187,8 @@ function ApiTokens() {
 function Check({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
     <li className={`badge ${ok ? "badge--success" : "badge--queued"}`}>
-      {ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <CircleDashed size={14} aria-hidden="true" />}{children}
+      {ok ? <CheckCircle2 size={14} aria-hidden="true" /> : <CircleDashed size={14} aria-hidden="true" />}
+      {children}
     </li>
   );
 }
@@ -140,15 +202,22 @@ function GitHubApp() {
     <section className="card" aria-labelledby="github-app">
       <header className="card__header">
         <div>
-          <h2 id="github-app"><Github size={16} aria-hidden="true" />GitHub</h2>
+          <h2 id="github-app">
+            <Github size={16} aria-hidden="true" />
+            GitHub
+          </h2>
           <p className="muted">
-            The webhook starts jobs on pull requests and merges. With a GitHub App, results also show as checks on
-            pull requests, and projects can clone with the App. Configured with environment variables on the
-            server: see <em>docs/infrastructure/github.md</em>.
+            The webhook starts jobs on pull requests and merges. With a GitHub App, results also show as checks on pull
+            requests, and projects can clone with the App. Configured with environment variables on the server: see{" "}
+            <em>docs/infrastructure/github.md</em>.
           </p>
         </div>
         {s?.configured && (
-          <button className="btn btn--secondary" type="button" onClick={() => (check ? void status.reload() : setCheck(true))}>
+          <button
+            className="btn btn--secondary"
+            type="button"
+            onClick={() => (check ? void status.reload() : setCheck(true))}
+          >
             Test connection
           </button>
         )}
@@ -159,9 +228,23 @@ function GitHubApp() {
           <>
             <ul className="checklist">
               <Check ok={s.webhook_secret_set}>Webhook secret (needed for pull request and merge triggers)</Check>
-              <Check ok={s.configured}>GitHub App ID and private key (for checks and App access){s.app_id ? `: app ${s.app_id}` : ""}</Check>
+              <Check ok={s.configured}>
+                GitHub App ID and private key (for checks and App access){s.app_id ? `: app ${s.app_id}` : ""}
+              </Check>
               <Check ok={s.public_url_set}>Public URL (for the webhook and links from checks)</Check>
-              {s.app_name && <Check ok>Connected to {s.app_url ? <a href={s.app_url} target="_blank" rel="noreferrer">{s.app_name}</a> : s.app_name} on {s.host}</Check>}
+              {s.app_name && (
+                <Check ok>
+                  Connected to{" "}
+                  {s.app_url ? (
+                    <a href={s.app_url} target="_blank" rel="noreferrer">
+                      {s.app_name}
+                    </a>
+                  ) : (
+                    s.app_name
+                  )}{" "}
+                  on {s.host}
+                </Check>
+              )}
             </ul>
             {s.error && <ErrorBanner error={s.error} />}
             {s.webhook_url && (
@@ -169,12 +252,19 @@ function GitHubApp() {
                 <span className="field__label">Webhook URL</span>
                 <div className="reveal">
                   <code className="mono">{s.webhook_url}</code>
-                  <button className="btn btn--secondary" type="button"
-                    onClick={() => navigator.clipboard.writeText(s.webhook_url!).then(() => setCopied(true))}>
-                    <Copy size={14} aria-hidden="true" />{copied ? "Copied" : "Copy"}
+                  <button
+                    className="btn btn--secondary"
+                    type="button"
+                    onClick={() => navigator.clipboard.writeText(s.webhook_url!).then(() => setCopied(true))}
+                  >
+                    <Copy size={14} aria-hidden="true" />
+                    {copied ? "Copied" : "Copy"}
                   </button>
                 </div>
-                <span className="field__hint">Events: Pull request, Push. App permissions: Checks (write), Contents (read), Pull requests (read), Metadata (read).</span>
+                <span className="field__hint">
+                  Events: Pull request, Push. App permissions: Checks (write), Contents (read), Pull requests (read),
+                  Metadata (read).
+                </span>
               </div>
             )}
           </>

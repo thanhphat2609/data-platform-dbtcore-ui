@@ -1,0 +1,168 @@
+/* Orchestration: task graphs, the task editor and job dependencies.
+   Colors, fonts and spacing come only from tokens.css. */
+/* Task and job graphs (DagGraph) */
+.dag {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-md);
+  overflow-x: auto;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.dag__canvas {
+  position: relative;
+}
+.dag__edges {
+  position: absolute;
+  inset: 0;
+}
+.dag__edges path {
+  fill: none;
+  stroke: var(--color-muted-foreground);
+  stroke-width: 1.5;
+}
+.dag__edges marker path {
+  fill: var(--color-muted-foreground);
+  stroke: none;
+}
+.dag__node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0 var(--space-sm) 0 var(--space-md);
+  text-align: left;
+  font: inherit;
+  color: var(--color-card-foreground);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--color-muted-foreground);
+  border-radius: 6px;
+}
+button.dag__node {
+  cursor: pointer;
+}
+button.dag__node:hover,
+.dag__node.is-selected {
+  border-color: var(--color-ring);
+}
+.dag__node--success {
+  border-left-color: var(--status-success);
+}
+.dag__node--failed,
+.dag__node--upstream_failed {
+  border-left-color: var(--status-failed);
+}
+.dag__node--running {
+  border-left-color: var(--status-running);
+}
+.dag__node--cancelled {
+  border-left-color: var(--status-cancelled);
+}
+.dag__label {
+  overflow: hidden;
+  font-family: var(--font-heading);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dag__detail {
+  overflow: hidden;
+  color: var(--color-muted-foreground);
+  font-family: var(--font-heading);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Task editor */
+.tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: var(--space-sm);
+}
+.tasks__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tasks > .btn {
+  align-self: flex-start;
+}
+.task-row {
+  display: grid;
+  grid-template-columns: 150px minmax(200px, 1fr) minmax(160px, 1.2fr) auto auto;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-sm);
+  background: var(--color-background);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+.task-row__command {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.task-row__command input {
+  flex: 1;
+  min-width: 0;
+}
+.task-row__deps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.task-row__deps legend {
+  float: left;
+  margin-right: 6px;
+}
+.task-row__retries {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 2px 8px;
+  background: var(--color-muted);
+  border-radius: 999px;
+  font:
+    500 12px var(--font-heading),
+    monospace;
+  cursor: pointer;
+}
+.section-title {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  margin: var(--space-lg) 0 var(--space-sm);
+  font-size: 15px;
+}
+@media (max-width: 900px) {
+  .task-row {
+    grid-template-columns: 1fr;
+  }
+}
+.log-toolbar__info {
+  display: inline-flex;
+  gap: var(--space-sm);
+  align-items: center;
+}

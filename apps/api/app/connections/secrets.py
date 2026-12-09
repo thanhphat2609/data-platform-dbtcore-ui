@@ -1,4 +1,5 @@
 """Encrypt connection secrets at rest (Fernet: AES-128-CBC + HMAC-SHA256)."""
+
 import json
 
 from cryptography.fernet import Fernet, InvalidToken

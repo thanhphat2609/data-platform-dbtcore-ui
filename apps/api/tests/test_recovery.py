@@ -2,7 +2,7 @@ from fastapi.testclient import TestClient
 
 from app.main import create_app
 
-from .conftest import AUTH, FakeRunner, make_repo, setup_env
+from .conftest import AUTH, FakeRunner, make_repo, reset_database, setup_env
 
 
 def test_runs_left_running_by_a_crash_are_marked_failed(settings, tmp_path):
@@ -19,10 +19,5 @@ def test_runs_left_running_by_a_crash_are_marked_failed(settings, tmp_path):
         run = c.get(f"/api/v1/runs/{run_id}", headers=AUTH).json()
         assert run["status"] == "failed"
         assert run["error"] == "Interrupted: the API restarted"
-        if settings.database_url:
-            from sqlalchemy import create_engine, text
-            e = create_engine(settings.sqlalchemy_url)
-            with e.begin() as conn:
-                for t in ("runs", "environments", "projects", "connections"):
-                    conn.execute(text(f"DELETE FROM {t}"))
-            e.dispose()
+        assert [task["status"] for task in run["tasks"]] == ["cancelled"]
+    reset_database(settings)

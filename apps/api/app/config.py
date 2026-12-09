@@ -1,4 +1,5 @@
 """Settings, read from environment variables prefixed with ``DBTUI_``."""
+
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -88,7 +89,7 @@ class Settings(BaseSettings):
         url = self.database_url or f"sqlite:///{self.data_path / 'dbtui.db'}"
         # Plain postgresql:// means psycopg 3 here (SQLAlchemy would default to psycopg2).
         if url.startswith("postgresql://"):
-            url = "postgresql+psycopg://" + url[len("postgresql://"):]
+            url = "postgresql+psycopg://" + url[len("postgresql://") :]
         return url
 
     @property

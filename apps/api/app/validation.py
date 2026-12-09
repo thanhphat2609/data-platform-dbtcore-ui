@@ -1,4 +1,5 @@
 """Input checks for anything that ends up in a path, a git argument or a dbt argument."""
+
 import re
 from pathlib import PurePosixPath
 
@@ -7,8 +8,22 @@ GIT_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")
 
 # First argument of a run: dbt subcommands that make sense to run from the UI or API.
 DBT_SUBCOMMANDS = {
-    "build", "run", "test", "seed", "snapshot", "compile", "deps", "ls", "list",
-    "parse", "debug", "source", "docs", "retry", "show", "clone",
+    "build",
+    "run",
+    "test",
+    "seed",
+    "snapshot",
+    "compile",
+    "deps",
+    "ls",
+    "list",
+    "parse",
+    "debug",
+    "source",
+    "docs",
+    "retry",
+    "show",
+    "clone",
 }
 
 

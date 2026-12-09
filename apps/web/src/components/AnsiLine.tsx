@@ -1,7 +1,17 @@
 // Renders dbt's ANSI-colored log lines. Only SGR color codes are understood; everything
-// else is dropped. Colors map to design tokens (see .ansi-* in app.css), not raw values.
-const COLORS: Record<string, string> = { "31": "red", "32": "green", "33": "yellow", "34": "blue", "36": "cyan", "90": "dim" };
+// else is dropped. Colors map to design tokens (see .ansi-* in styles/content.css), not raw values.
+const COLORS: Record<string, string> = {
+  "31": "red",
+  "32": "green",
+  "33": "yellow",
+  "34": "blue",
+  "36": "cyan",
+  "90": "dim",
+};
 const SGR = /\u001b\[([0-9;]*)m/g;
+
+// Lines from dbtui itself, also inside a task of a run with several: "[marts] [dbtui] ..."
+const PLATFORM = /^(\[[a-z0-9_-]+\] )?\[dbtui\]/;
 
 export function AnsiLine({ text }: { text: string }) {
   const parts: { text: string; cls: string }[] = [];
@@ -16,8 +26,16 @@ export function AnsiLine({ text }: { text: string }) {
   }
   if (last < text.length) parts.push({ text: text.slice(last), cls });
   return (
-    <div className={text.startsWith("[dbtui]") ? "log-line log-line--platform" : "log-line"}>
-      {parts.map((p, i) => (p.cls ? <span key={i} className={p.cls}>{p.text}</span> : p.text))}
+    <div className={PLATFORM.test(text) ? "log-line log-line--platform" : "log-line"}>
+      {parts.map((p, i) =>
+        p.cls ? (
+          <span key={i} className={p.cls}>
+            {p.text}
+          </span>
+        ) : (
+          p.text
+        ),
+      )}
     </div>
   );
 }

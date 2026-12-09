@@ -1,4 +1,5 @@
 """Cron schedules: validation and next fire time, in the job's time zone."""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime

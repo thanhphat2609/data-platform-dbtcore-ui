@@ -1,4 +1,5 @@
 """Fetch a project's repository for one run (or to test access)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -17,8 +18,12 @@ class CheckoutError(Exception):
 
 async def _git(*args: str, env: dict[str, str], cwd: Path | None = None) -> str:
     proc = await asyncio.create_subprocess_exec(
-        "git", *args, cwd=cwd, env=env,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        "git",
+        *args,
+        cwd=cwd,
+        env=env,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
     )
     out, _ = await proc.communicate()
     text = out.decode(errors="replace").strip()
@@ -36,7 +41,7 @@ class Git:
         self._secret_dir = scratch / ".git-credentials"  # never inside a mounted directory
         self._known_hosts = known_hosts
 
-    async def __aenter__(self) -> "Git":
+    async def __aenter__(self) -> Git:
         self._env = git_env(self.url, self._access, self._secret_dir, self._known_hosts)
         return self
 

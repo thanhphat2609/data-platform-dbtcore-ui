@@ -3,6 +3,7 @@
 The webhook is not behind API tokens: GitHub signs each delivery with the webhook secret
 (X-Hub-Signature-256), and unsigned or wrongly signed deliveries are refused.
 """
+
 import asyncio
 import json
 import logging
@@ -41,8 +42,11 @@ async def github_status(request: Request, check: bool = False) -> GitHubStatus:
     st, gh = request.app.state.settings, request.app.state.github
     public = st.public_url.rstrip("/")
     out = GitHubStatus(
-        configured=gh.configured, app_id=gh.app_id or None, host=gh.host,
-        webhook_secret_set=bool(st.github_webhook_secret), public_url_set=bool(public),
+        configured=gh.configured,
+        app_id=gh.app_id or None,
+        host=gh.host,
+        webhook_secret_set=bool(st.github_webhook_secret),
+        public_url_set=bool(public),
         webhook_url=f"{public}{WEBHOOK_PATH}" if public else None,
     )
     if check and gh.configured:

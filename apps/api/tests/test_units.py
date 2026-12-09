@@ -11,8 +11,14 @@ from app.validation import check_dbt_command, check_git_branch, check_git_url, c
 
 
 def spec(**kw):
-    base = dict(run_id="abc", project_dir="/ws/abc/repo/shop", command=["build", "-s", "tag:daily"],
-                image="img:1", profiles_dir="/ws/abc/profiles", env={"DBTUI_SECRET_PASSWORD": "s3cret"})
+    base = dict(
+        run_id="abc",
+        project_dir="/ws/abc/repo/shop",
+        command=["build", "-s", "tag:daily"],
+        image="img:1",
+        profiles_dir="/ws/abc/profiles",
+        env={"DBTUI_SECRET_PASSWORD": "s3cret"},
+    )
     return RunSpec(**(base | kw))
 
 
@@ -93,15 +99,24 @@ def test_split_values_separates_secrets_and_rejects_unknown_and_jinja():
 
 def test_profiles_reference_secrets_by_env_var_only():
     pg = get_adapter("postgres")
-    text, env = build_profiles("shop", "qa", pg, {"host": "h", "user": "u", "dbname": "d"}, {"password": "s3cret"}, "analytics_qa", 4)
+    text, env = build_profiles(
+        "shop", "qa", pg, {"host": "h", "user": "u", "dbname": "d"}, {"password": "s3cret"}, "analytics_qa", 4
+    )
     assert "s3cret" not in text
     assert env == {"DBTUI_SECRET_PASSWORD": "s3cret"}
     out = yaml.safe_load(text)["shop"]
     assert out["target"] == "qa"
     target = out["outputs"]["qa"]
-    assert target == {"type": "postgres", "host": "h", "port": 5432, "user": "u",
-                      "password": "{{ env_var('DBTUI_SECRET_PASSWORD') }}", "dbname": "d",
-                      "schema": "analytics_qa", "threads": 4}
+    assert target == {
+        "type": "postgres",
+        "host": "h",
+        "port": 5432,
+        "user": "u",
+        "password": "{{ env_var('DBTUI_SECRET_PASSWORD') }}",
+        "dbname": "d",
+        "schema": "analytics_qa",
+        "threads": 4,
+    }
 
 
 def test_secret_box_roundtrip_and_errors():

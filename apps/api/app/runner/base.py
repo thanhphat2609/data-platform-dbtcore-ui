@@ -4,6 +4,7 @@ The API and run manager depend on this interface, never on Docker directly. Toda
 a single implementation (``DockerRunner``, containers on one VM). Moving to Kubernetes or
 remote workers later means adding another implementation of ``Runner``; nothing else changes.
 """
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator

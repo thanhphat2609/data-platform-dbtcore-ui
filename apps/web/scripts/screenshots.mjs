@@ -29,13 +29,20 @@ const server = spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port",
 });
 try {
   for (let i = 0; i < 30; i++) {
-    try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ }
+    try {
+      if ((await fetch(url)).ok) break;
+    } catch {
+      /* not up yet */
+    }
     await new Promise((r) => setTimeout(r, 500));
   }
   const runs = await api("/runs?limit=50");
   // Prefer a successful pull request run of a multi-step job: it shows the most of the run view.
-  const shown = runs.find((r) => r.status === "success" && r.pull_request && r.steps.length > 1)
-    ?? runs.find((r) => r.status === "success" && r.steps.length > 1) ?? runs.find((r) => r.status === "success") ?? runs[0];
+  const shown =
+    runs.find((r) => r.status === "success" && r.pull_request && r.steps.length > 1) ??
+    runs.find((r) => r.status === "success" && r.steps.length > 1) ??
+    runs.find((r) => r.status === "success") ??
+    runs[0];
   if (!shown) throw new Error("No runs yet: start one so the screenshots show real data.");
 
   const pages = [
@@ -48,7 +55,11 @@ try {
   ];
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   for (const scheme of ["light", "dark"]) {
-    const context = await browser.newContext({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: 2, colorScheme: scheme });
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 860 },
+      deviceScaleFactor: 2,
+      colorScheme: scheme,
+    });
     await context.addInitScript((t) => localStorage.setItem("dbtui.apiToken", t), token);
     const page = await context.newPage();
     for (const p of pages) {

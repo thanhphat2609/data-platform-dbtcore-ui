@@ -4,6 +4,7 @@
 the run's current state and creates or updates the check run to match, so calls are idempotent
 and their order does not matter. Failures are logged and never affect the run.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -62,8 +63,9 @@ class CheckReporter:
             schema = f" into schema `{run.target_schema}`" if run.target_schema else ""
             steps = " → ".join("dbt " + " ".join(step) for step in (run.steps or [run.command]))
             body["output"] = {
-                "title": {"success": "dbt succeeded", "failure": run.error or "dbt failed",
-                          "cancelled": "Cancelled"}[CONCLUSION[status]][:200],
+                "title": {"success": "dbt succeeded", "failure": run.error or "dbt failed", "cancelled": "Cancelled"}[
+                    CONCLUSION[status]
+                ][:200],
                 "summary": f"{steps}{schema}.",
             }
         return body

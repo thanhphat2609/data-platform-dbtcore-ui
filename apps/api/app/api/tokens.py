@@ -1,4 +1,5 @@
 """API tokens created in the UI. The token itself is returned once, at creation."""
+
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Response
@@ -31,8 +32,14 @@ class TokenCreated(TokenOut):
 
 
 def _out(t: ApiToken) -> TokenOut:
-    return TokenOut(id=t.id, name=t.name, prefix=t.prefix, created_at=t.created_at,
-                    last_used_at=t.last_used_at, revoked_at=t.revoked_at)
+    return TokenOut(
+        id=t.id,
+        name=t.name,
+        prefix=t.prefix,
+        created_at=t.created_at,
+        last_used_at=t.last_used_at,
+        revoked_at=t.revoked_at,
+    )
 
 
 @router.get("/tokens", response_model=list[TokenOut])

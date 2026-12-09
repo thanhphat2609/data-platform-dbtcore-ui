@@ -1,4 +1,5 @@
 """DockerRunner: one container per dbt run, on the local Docker daemon (the VM)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -32,16 +33,31 @@ def build_docker_command(spec: RunSpec, opts: DockerOptions, user: str | None = 
       ``docker stop`` sends SIGINT: dbt treats it as Ctrl-C and cancels its open queries.
     """
     cmd = [
-        "docker", "run", "--rm", "--init", "--stop-signal", "SIGINT",
-        "--name", container_name(spec.run_id),
-        "--label", f"dbtui.run_id={spec.run_id}",
-        "--cpus", opts.cpus, "--memory", opts.memory,
-        "-v", f"{spec.project_dir}:/workspace",
-        "-v", f"{spec.profiles_dir}:/dbtui-profiles:ro",
-        "-w", "/workspace",
+        "docker",
+        "run",
+        "--rm",
+        "--init",
+        "--stop-signal",
+        "SIGINT",
+        "--name",
+        container_name(spec.run_id),
+        "--label",
+        f"dbtui.run_id={spec.run_id}",
+        "--cpus",
+        opts.cpus,
+        "--memory",
+        opts.memory,
+        "-v",
+        f"{spec.project_dir}:/workspace",
+        "-v",
+        f"{spec.profiles_dir}:/dbtui-profiles:ro",
+        "-w",
+        "/workspace",
         # Not secrets: where dbt finds profiles.yml, and a writable HOME for an arbitrary uid.
-        "-e", "DBT_PROFILES_DIR=/dbtui-profiles",
-        "-e", "HOME=/tmp",
+        "-e",
+        "DBT_PROFILES_DIR=/dbtui-profiles",
+        "-e",
+        "HOME=/tmp",
     ]
     if user:
         cmd += ["--user", user]
@@ -99,8 +115,13 @@ class DockerRunner:
         # docker CLI has exited.
         while proc.returncode is None:
             stop = await asyncio.create_subprocess_exec(
-                "docker", "stop", "--time", "10", container_name(run_id),
-                stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+                "docker",
+                "stop",
+                "--time",
+                "10",
+                container_name(run_id),
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
             )
             if await stop.wait() == 0:
                 return

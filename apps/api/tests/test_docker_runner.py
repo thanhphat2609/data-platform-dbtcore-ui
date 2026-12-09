@@ -44,8 +44,9 @@ async def test_cancel_before_container_exists_still_stops_it(tmp_path: Path, mon
     monkeypatch.setenv("FAKE_DOCKER_STATE", str(tmp_path))
 
     runner = DockerRunner(DockerOptions(cpus="1", memory="1g", network=""))
-    spec = RunSpec(run_id="r1", project_dir=str(tmp_path), command=["build"], image="img",
-                   profiles_dir=str(tmp_path), env={})
+    spec = RunSpec(
+        run_id="r1", project_dir=str(tmp_path), command=["build"], image="img", profiles_dir=str(tmp_path), env={}
+    )
     await runner.start(spec)
     # Cancel at once, while the fake is still "pulling": the first stops fail.
     await asyncio.wait_for(runner.cancel("r1", retry_seconds=0.1), timeout=10)

@@ -1,5 +1,14 @@
 import { AlertCircle } from "lucide-react";
-import { cloneElement, isValidElement, useCallback, useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
 export function ErrorBanner({ error }: { error: unknown }) {
   if (!error) return null;
@@ -29,8 +38,17 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], interva
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<unknown>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const reload = useCallback(() => load().then((d) => { setData(d); setError(null); }, setError), deps);
-  useEffect(() => { void reload(); }, [reload]);
+  const reload = useCallback(
+    () =>
+      load().then((d) => {
+        setData(d);
+        setError(null);
+      }, setError),
+    deps,
+  );
+  useEffect(() => {
+    void reload();
+  }, [reload]);
   useEffect(() => {
     if (!intervalMs || !poll) return;
     const t = setInterval(() => void reload(), intervalMs);
@@ -48,9 +66,18 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   const hintId = `${id}-hint`;
   return (
     <div className="field">
-      <label className="field__label" htmlFor={id}>{label}</label>
-      {cloneElement(children as ReactElement<Record<string, unknown>>, { id, "aria-describedby": hint ? hintId : undefined })}
-      {hint && <span className="field__hint" id={hintId}>{hint}</span>}
+      <label className="field__label" htmlFor={id}>
+        {label}
+      </label>
+      {cloneElement(children as ReactElement<Record<string, unknown>>, {
+        id,
+        "aria-describedby": hint ? hintId : undefined,
+      })}
+      {hint && (
+        <span className="field__hint" id={hintId}>
+          {hint}
+        </span>
+      )}
     </div>
   );
 }

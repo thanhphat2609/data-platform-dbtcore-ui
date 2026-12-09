@@ -11,9 +11,9 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
   <img alt="Runs dashboard: KPIs and run history with status, environment, commit and duration" src="docs/images/ui-runs-light.png">
 </picture>
 
-| Jobs: schedules and GitHub triggers | Pull request run, own schema | GitHub and API tokens |
+| Jobs: dependencies, schedules, triggers | Run: task graph and logs | GitHub and API tokens |
 |---|---|---|
-| ![Jobs with steps, cron schedules, pull request and merge triggers, last run](docs/images/ui-jobs-light.png) | ![Run detail of a pull request run: PR number, schema analytics_pr_12, streamed dbt output](docs/images/ui-run-detail-dark.png) | ![Settings: GitHub webhook status and URL, API tokens](docs/images/ui-settings-light.png) |
+| ![Jobs: graph of jobs that run after each other, task counts, schedules, last run](docs/images/ui-jobs-light.png) | ![Run detail: a 5-task graph with each task's status, started by its upstream job, streamed dbt output](docs/images/ui-run-detail-dark.png) | ![Settings: GitHub webhook status and URL, API tokens](docs/images/ui-settings-light.png) |
 
 | Projects: repository access and environments | Connections (secrets encrypted) |
 |---|---|
@@ -23,12 +23,12 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 
 - **Connections**: warehouse credentials entered in the UI, with fields taken from each dbt adapter's profile. Secrets are encrypted at rest and never returned by the API.
 - **Projects and environments**: a project is a git repository (and optional subdirectory), public or private: a deploy key generated for you, an access token, or the GitHub App. Each environment (for example `qa`, `prod`) picks a branch, a connection, a target schema and threads. Pick a project in the sidebar to see only its runs, jobs and settings.
-- **Jobs**: a saved list of dbt commands (steps, for example `seed` then `build`) for one environment. Run one now, from CI by name, on a cron schedule in any time zone, on pull requests, or on merges.
+- **Jobs**: a graph of dbt tasks for one environment, like Airflow tasks: each task is one dbt command that runs after the tasks it depends on, with retries; independent tasks run in parallel. Run a job now, from CI by name, on a cron schedule in any time zone, on pull requests, on merges, or **after other jobs** (it starts once all of them have succeeded).
 - **GitHub**: pull requests into an environment's branch run in a schema of their own (`<schema>_pr_<number>`) on the exact commit, and report a check on the pull request (with the GitHub App). Merges run the deploy job. Pull requests from forks never run. Setup: [docs/infrastructure/github.md](docs/infrastructure/github.md).
-- **Runs**: each step runs in its own Docker container, in one checkout, in order; the run stops at the first failing step. `dbt deps` runs first when the project has packages.
+- **Runs**: each task runs in its own Docker container, in one checkout; a failed task skips only the tasks after it. The run page shows the task graph with each task's status; select a task to see only its output. `dbt deps` runs first when the project has packages.
 - **API tokens**: create them in Settings for CI, Airflow and scripts. Only a hash is stored; revoke any time.
 - **Monitor**: live logs over SSE, cancel, timeouts, run history with KPIs; `run_results.json` and `manifest.json` are kept per run.
-- **Planned**: lineage graph and test results, slim CI, notifications, users. See the [roadmap](docs/roadmap.md).
+- **Planned**: model lineage and test results, users and roles, then a Studio (editor and dbt terminal in the browser), notifications. See the [roadmap](docs/roadmap.md).
 
 ## Architecture
 
@@ -39,19 +39,22 @@ flowchart LR
   gh([GitHub]) -->|"webhooks: pull_request, push<br/>signed with the webhook secret"| caddy
   caddy --> web["web<br/>React + Vite"]
   caddy --> api["api<br/>FastAPI"]
-  api --> db[("App database<br/>connections and repo credentials (encrypted),<br/>projects, environments, jobs, runs, token hashes<br/>SQLite: dev · PostgreSQL: prod")]
+  api --> db[("App database<br/>connections and repo credentials (encrypted),<br/>projects, environments, jobs + task DAGs,<br/>runs + task state, token hashes<br/>SQLite: dev · PostgreSQL: prod")]
   api --> hooks["GitHub webhooks<br/>PR and merge triggers<br/>forks skipped"]
   hooks -->|"PR / merge runs"| mgr
   sched["Scheduler<br/>cron per job, atomic claim"] -->|"due jobs"| mgr
-  api --> mgr["RunManager<br/>queue, concurrency limit,<br/>timeout, cancel, logs"]
+  deps["Job dependencies<br/>run after other jobs,<br/>atomic claim"] -->|"downstream jobs"| mgr
+  mgr -.->|"run succeeded"| deps
+  api --> mgr["RunManager<br/>queue, concurrency limit,<br/>one run per job at a time"]
+  mgr --> dag["Task DAG executor<br/>parallel tasks, retries,<br/>upstream_failed, timeout, cancel"]
   mgr -->|"1. git clone branch or commit<br/>deploy key, token or GitHub App"| repo[("Your dbt repo")]
-  mgr -->|"2. profiles.yml<br/>secrets as env_var()"| runner{{"Runner interface"}}
-  runner --> docker["DockerRunner<br/>one container per step<br/>secrets passed as -e NAME"]
+  dag -->|"2. profiles.yml<br/>secrets as env_var()"| runner{{"Runner interface"}}
+  runner --> docker["DockerRunner<br/>one container per task<br/>secrets passed as -e NAME"]
   docker -->|"3. dbt deps, seed, build..."| wh[("Your warehouse")]
   mgr -.->|"check runs (GitHub App)"| gh
 ```
 
-A run comes from the UI, the API (with an API token), the scheduler, or a signed GitHub webhook (pull request or merge). It takes an environment, fetches its branch (or the exact commit GitHub sent) with the project's repository access, writes a `profiles.yml` whose secrets are `{{ env_var('DBTUI_SECRET_...') }}` references, and runs each step in its own container. The decrypted secrets reach only that container's environment. Logs go to a file per run and stream to the UI. In non-prod (Codespaces) there is no Caddy: the browser talks to Vite, which proxies `/api` to FastAPI. More in [docs/architecture](docs/architecture/overview.md).
+A run comes from the UI, the API (with an API token), the scheduler, or a signed GitHub webhook (pull request or merge). It takes an environment, fetches its branch (or the exact commit GitHub sent) with the project's repository access, writes a `profiles.yml` whose secrets are `{{ env_var('DBTUI_SECRET_...') }}` references, and runs its tasks as a DAG, each in its own container. The decrypted secrets reach only that container's environment. Logs go to a file per run and stream to the UI. In non-prod (Codespaces) there is no Caddy: the browser talks to Vite, which proxies `/api` to FastAPI. More in [docs/architecture](docs/architecture/overview.md).
 
 ## Stack
 
@@ -65,16 +68,18 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 | Projects and environments | Done | Branch, connection, target schema and threads per environment; project switcher |
 | Private repositories | Done | Deploy key (generated), access token or GitHub App; credentials encrypted, never in argv; check access |
 | GitHub triggers and checks | Done | PR runs on the head commit in a PR schema, merge runs, forks skipped, check runs via the App. Tested against a fake GitHub; not yet against a real App |
-| Runs in Docker | Done | Clone, generated `profiles.yml`, multi-step, auto `dbt deps`, concurrency limit, timeout, cancel, artifacts kept |
-| Jobs and schedules | Done | Saved steps per environment; cron in any time zone; skips overlaps and missed ticks |
+| Runs in Docker | Done | Clone, generated `profiles.yml`, auto `dbt deps`, concurrency limit, timeout, cancel, artifacts per task |
+| Orchestration | Done | Task DAGs per job (parallel, retries, upstream_failed), jobs that run after jobs, one run per job at a time. Tested with real dbt in Docker |
+| Jobs and schedules | Done | Cron in any time zone; skips overlaps and missed ticks |
 | API tokens | Done | Created and revoked in the UI; SHA-256 hashes only; last-used time |
 | Live logs | Done | SSE stream, ANSI colors, follow mode |
 | App database | Done | SQLAlchemy + Alembic; tests run on SQLite and PostgreSQL in CI |
-| Web UI | Done for milestone 3 | Runs, run detail, jobs, projects (repository access), connections, settings (GitHub, tokens); light and dark |
+| Web UI | Done for milestone 4 | Runs, run detail (task graph, log per task), jobs (task editor with graph preview, job dependencies), projects, connections, settings; light and dark |
+| Code structure | Enforced in CI | Lines ≤ 120 characters, app files ≤ 300 lines, tests ≤ 400 (`scripts/check_structure.py`); ruff and prettier |
 | CI | Done | API tests on SQLite + Postgres, migrations with data, a real dbt run in Docker, web build, image builds |
 | Codespaces setup (non-prod) | Written, untested on GitHub | Runs locally in the same way (Docker + SQLite) |
 | VM deployment (prod) | Images build and start in CI | Not yet deployed to a real VM |
-| Lineage, test results, notifications, users | Planned | See the [roadmap](docs/roadmap.md) |
+| Model lineage, test results, users, Studio (IDE) | Planned | See the [roadmap](docs/roadmap.md) |
 
 ## Repository layout
 
@@ -92,16 +97,16 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 │   │   │   ├── db/               SQLAlchemy models (UTC timestamps) and sessions
 │   │   │   ├── git/              repository access: deploy keys, tokens, git environment
 │   │   │   ├── github/           GitHub App client, webhooks (PR + merge triggers), check runs
-│   │   │   ├── jobs/             cron schedules and the scheduler
-│   │   │   ├── runs/             RunManager (steps, queue, logs, cancel, timeout), run creation, git checkout
+│   │   │   ├── jobs/             cron schedules, the scheduler, task DAG validation, job dependencies
+│   │   │   ├── runs/             RunManager, task DAG executor, checkout + profiles, run creation
 │   │   │   └── runner/           Runner protocol + DockerRunner
 │   │   ├── migrations/           Alembic
 │   │   └── tests/                pytest (unit, API, jobs + scheduler, GitHub, migrations, Docker runner, opt-in e2e)
 │   └── web/                      React + Vite app
-│       ├── src/pages/            Runs, RunDetail, Jobs, Projects, Connections, Settings
+│       ├── src/pages/            Runs, RunDetail, Jobs (+ jobs/: form, task editor), Projects (+ projects/), Connections, Settings
 │       ├── src/project.tsx       selected project (sidebar switcher)
-│       ├── src/components/       StatusBadge, AnsiLine, shared UI
-│       ├── src/styles/           design tokens (tokens.css) and app.css
+│       ├── src/components/       StatusBadge, AnsiLine, DagGraph, shared UI
+│       ├── src/styles/           design tokens (tokens.css) and component styles
 │       └── scripts/              screenshots.mjs (make screenshots)
 ├── examples/jaffle-mini/         tiny dbt project used by the e2e test and the dev setup
 ├── infrastructure/
@@ -110,7 +115,8 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 ├── .devcontainer/                Codespaces definition (Docker-in-Docker)
 ├── docs/                         MkDocs site: architecture, infrastructure, design, ADRs, roadmap
 ├── .github/                      CI workflow, PR template, CODEOWNERS
-├── Makefile                      api, web, test, up, down, screenshots
+├── scripts/check_structure.py    line length and file size limits (CI)
+├── Makefile                      api, web, test, lint, format, up, down, screenshots
 ├── mkdocs.yml
 └── CLAUDE.md                     guidance for AI coding assistants
 ```

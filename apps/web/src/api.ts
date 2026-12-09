@@ -1,4 +1,6 @@
 // Typed client for the API. The token lives in localStorage (set on the Settings page).
+import type { Lineage, NodeDetail, RunResult } from "./types-lineage";
+export type * from "./types-lineage";
 export type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled";
 
 export type Trigger = "api" | "ui" | "schedule" | "pull_request" | "merge" | "dependency";
@@ -243,6 +245,11 @@ export const api = {
   createJob: (body: JobInput) => request<Job>("POST", "/jobs", body),
   updateJob: (id: string, body: Partial<JobInput>) => request<Job>("PATCH", `/jobs/${id}`, body),
   deleteJob: (id: string) => request<void>("DELETE", `/jobs/${id}`),
+  lineage: (envId: string) => request<Lineage>("GET", `/environments/${envId}/lineage`),
+  lineageNode: (envId: string, id: string) =>
+    request<NodeDetail>("GET", `/environments/${envId}/lineage/node?id=${encodeURIComponent(id)}`),
+  runResults: (runId: string) =>
+    request<{ run_id: string; available: boolean; results: RunResult[] }>("GET", `/runs/${runId}/results`),
   tokens: () => request<ApiToken[]>("GET", "/tokens"),
   createToken: (name: string) => request<ApiToken & { token: string }>("POST", "/tokens", { name }),
   revokeToken: (id: string) => request<void>("DELETE", `/tokens/${id}`),

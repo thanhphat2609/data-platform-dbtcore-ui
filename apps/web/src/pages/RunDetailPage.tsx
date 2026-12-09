@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, followLogs, type RunTask } from "../api";
 import { AnsiLine } from "../components/AnsiLine";
 import { DagGraph } from "../components/DagGraph";
+import { RunResults } from "./runs/RunResults";
 import { StatusBadge } from "../components/StatusBadge";
 import { ErrorBanner, PageHeader, useLoad } from "../components/ui";
 import { TRIGGER_LABEL, duration, githubLink, isActive, stepsText } from "../format";
@@ -181,6 +182,7 @@ export function RunDetailPage() {
           }))}
         />
       )}
+      {r && !isActive(r) && <RunResults runId={runId} tasks={r.tasks.length > 1} />}
       <div className="log-toolbar">
         <span className="log-toolbar__info">
           <span className="muted">

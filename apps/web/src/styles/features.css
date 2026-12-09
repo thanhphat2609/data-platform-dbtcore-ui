@@ -151,3 +151,10 @@
 .badge--upstream_failed {
   color: var(--status-failed);
 }
+.badge--warned {
+  color: var(--status-cancelled);
+}
+.badge--skipped,
+.badge--none {
+  color: var(--status-queued);
+}

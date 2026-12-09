@@ -1,14 +1,14 @@
 import { Can } from "../auth";
-import { ArrowLeft, Square } from "lucide-react";
+import { ArrowLeft, SearchX, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, type RunTask } from "../api";
+import { api, ApiError, type RunTask } from "../api";
 import { followLogs } from "../logstream";
 import { AnsiLine } from "../components/AnsiLine";
 import { DagGraph } from "../components/DagGraph";
 import { RunResults } from "./runs/RunResults";
 import { StatusBadge } from "../components/StatusBadge";
-import { ErrorBanner, PageHeader, useLoad } from "../components/ui";
+import { Empty, ErrorBanner, Loading, PageHeader, useLoad } from "../components/ui";
 import { TRIGGER_LABEL, duration, githubLink, isActive, stepsText } from "../format";
 
 /** Hover text of a task in the graph: its command, retries and error. */
@@ -77,6 +77,7 @@ export function RunDetailPage() {
   }, [lines, follow]);
 
   const r = run.data;
+  const missing = run.error instanceof ApiError && run.error.status === 404;
   const prefix = task ? `[${task}] ` : "";
   const shown = prefix ? lines.filter((l) => l.startsWith(prefix)).map((l) => l.slice(prefix.length)) : lines;
   return (
@@ -99,7 +100,23 @@ export function RunDetailPage() {
           </Can>
         )}
       </PageHeader>
-      <ErrorBanner error={run.error ?? streamError} />
+      {missing ? (
+        <Empty
+          icon={SearchX}
+          title="This run does not exist"
+          action={
+            <Link className="btn btn--secondary" to="/">
+              All runs
+            </Link>
+          }
+        >
+          It may have been deleted with its project, or the link is mistyped.
+        </Empty>
+      ) : (
+        <ErrorBanner error={run.error} onRetry={run.reload} />
+      )}
+      {!missing && <ErrorBanner error={streamError} />}
+      {run.loading && <Loading what="the run" />}
       {r && (
         <dl className="meta">
           <div>

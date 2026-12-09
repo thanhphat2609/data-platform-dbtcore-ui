@@ -1,12 +1,13 @@
 import { Can } from "../auth";
 import { CalendarClock, Pencil, Play, Plus, Trash2, Workflow } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type Job } from "../api";
 import { DagGraph } from "../components/DagGraph";
 import { StatusBadge } from "../components/StatusBadge";
-import { Empty, ErrorBanner, PageHeader, useLoad } from "../components/ui";
+import { Empty, ErrorBanner, Loading, PageHeader, useLoad } from "../components/ui";
 import { ago, stepsText } from "../format";
+import { useIntent } from "../keyboard/useIntent";
 import { useProject } from "../project";
 import { JobForm } from "./jobs/JobForm";
 import { Schedule, Triggers } from "./jobs/JobCells";
@@ -44,11 +45,24 @@ function JobLineage({ jobs }: { jobs: Job[] }) {
 
 export function JobsPage() {
   const navigate = useNavigate();
-  const { projects: allProjects, projectId, project } = useProject();
+  const { projects: allProjects, projectId, project, setProjectId } = useProject();
   const jobs = useLoad(() => api.jobs(projectId), [projectId], 10000, true);
   const projects = { data: allProjects && project ? [project] : allProjects };
   const [editing, setEditing] = useState<Job | "new" | null>(null);
   const [error, setError] = useState<unknown>(null);
+  // From the command palette: a new job, or a job to edit (shown once the list holds it).
+  const [editId, setEditId] = useState<string | null>(null);
+  useIntent((intent) => (intent.open ? setEditing("new") : setEditId(intent.edit ?? null)));
+  useEffect(() => {
+    if (!editId || !jobs.data) return;
+    const job = jobs.data.find((j) => j.id === editId);
+    if (job) {
+      setEditing(job);
+      setEditId(null);
+    } else if (projectId)
+      setProjectId(""); // in another project: list them all
+    else setEditId(null);
+  }, [editId, jobs.data, projectId, setProjectId]);
   const act = (p: Promise<unknown>) =>
     p.then(() => {
       setError(null);
@@ -100,12 +114,24 @@ export function JobsPage() {
           onCancel={() => setEditing(null)}
         />
       )}
-      <ErrorBanner error={jobs.error ?? error} />
+      <ErrorBanner error={jobs.error ?? error} onRetry={jobs.error ? jobs.reload : undefined} />
       {jobs.data && <JobLineage jobs={jobs.data} />}
-      {jobs.data?.length === 0 ? (
-        <Empty>
-          {project ? `No jobs in ${project.name} yet.` : "No jobs yet."} Create one to run the same dbt commands again,
-          on a schedule, or on pull requests.
+      {jobs.loading ? (
+        <Loading what="jobs" />
+      ) : !jobs.data ? null : jobs.data.length === 0 ? (
+        <Empty
+          icon={CalendarClock}
+          title={project ? `No jobs in ${project.name} yet` : "No jobs yet"}
+          action={
+            <Can role="developer">
+              <button className="btn btn--primary" type="button" onClick={() => setEditing("new")}>
+                <Plus size={14} aria-hidden="true" />
+                New job
+              </button>
+            </Can>
+          }
+        >
+          A job saves dbt commands as tasks to run again: now, on a schedule, on pull requests or after other jobs.
         </Empty>
       ) : (
         <table className="table">

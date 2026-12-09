@@ -16,6 +16,9 @@
     background-color 0.2s,
     opacity 0.2s;
 }
+a.btn {
+  text-decoration: none;
+}
 .btn:disabled {
   opacity: 0.6;
   cursor: progress;
@@ -239,13 +242,6 @@ textarea {
   color: var(--status-failed);
   border: 1px solid var(--status-failed);
   background: var(--color-card);
-}
-.empty {
-  border: 1px dashed var(--color-border);
-  border-radius: 8px;
-  padding: 32px;
-  text-align: center;
-  color: var(--color-muted-foreground);
 }
 /* A group of fields: laid out like one field, without the browser's frame */
 fieldset.field {

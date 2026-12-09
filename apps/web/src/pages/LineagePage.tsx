@@ -1,11 +1,11 @@
 import { Can } from "../auth";
-import { FileSearch, Play } from "lucide-react";
+import { FileSearch, Network, Play, SearchX } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, type LineageNode } from "../api";
 import { DagGraph } from "../components/DagGraph";
 import { nodeTone, ResultBadge } from "../components/ResultBadge";
-import { Empty, ErrorBanner, Field, PageHeader, useLoad } from "../components/ui";
+import { Empty, ErrorBanner, Field, Loading, PageHeader, useLoad } from "../components/ui";
 import { ago } from "../format";
 import { useProject } from "../project";
 import { NodePanel } from "./lineage/NodePanel";
@@ -23,7 +23,7 @@ function TestCounts({ n }: { n: LineageNode }) {
 /** The dbt DAG of an environment, from its latest artifacts, with each node's latest result. */
 export function LineagePage() {
   const navigate = useNavigate();
-  const { projects, project } = useProject();
+  const { projects, error: projectsError, project } = useProject();
   const [params, setParams] = useSearchParams();
   const envs = (project ? [project] : (projects ?? [])).flatMap((p) =>
     p.environments.map((e) => ({ ...e, projectName: p.name })),
@@ -110,21 +110,35 @@ export function LineagePage() {
           </button>
         </Can>
       </div>
-      <ErrorBanner error={lineage.error ?? error} />
-      {envs.length === 0 && (
-        <Empty>
-          No environments yet. <Link to="/projects">Add a project and an environment</Link> first.
+      <ErrorBanner error={lineage.error} onRetry={lineage.reload} />
+      <ErrorBanner error={projectsError ?? error} />
+      {(lineage.loading || (!projects && !projectsError)) && <Loading what="the lineage" />}
+      {projects && envs.length === 0 && (
+        <Empty
+          icon={Network}
+          title="No environments yet"
+          action={
+            <Link className="btn btn--secondary" to="/projects">
+              Go to Projects
+            </Link>
+          }
+        >
+          Lineage comes from an environment&apos;s dbt artifacts: add a project and an environment first.
         </Empty>
       )}
       {l && !l.run_id && (
-        <Empty>
-          No dbt artifacts for this environment yet. Any run writes them;{" "}
-          <Can role="developer">
-            <button className="btn btn--secondary" type="button" onClick={parse}>
-              <FileSearch size={14} aria-hidden="true" /> Parse the project
-            </button>{" "}
-          </Can>
-          takes a few seconds and touches no data.
+        <Empty
+          icon={Network}
+          title="No dbt artifacts for this environment yet"
+          action={
+            <Can role="developer">
+              <button className="btn btn--secondary" type="button" onClick={parse}>
+                <FileSearch size={14} aria-hidden="true" /> Parse the project
+              </button>
+            </Can>
+          }
+        >
+          Any run writes them. Parsing takes a few seconds and touches no data.
         </Empty>
       )}
       {l?.run_id && (
@@ -135,9 +149,23 @@ export function LineagePage() {
             {l.dbt_version && ` · dbt ${l.dbt_version}`}
           </p>
           {shown.size > MAX_SHOWN ? (
-            <Empty>{shown.size} nodes match. Narrow the selector to draw the graph.</Empty>
+            <Empty icon={Network} title={`${shown.size} nodes match`}>
+              Narrow the selector to draw the graph.
+            </Empty>
           ) : shown.size === 0 ? (
-            <Empty>No node matches “{selector}”.</Empty>
+            <Empty
+              icon={SearchX}
+              title={`No node matches “${selector}”`}
+              action={
+                <button
+                  className="btn btn--secondary"
+                  type="button"
+                  onClick={() => (setSelector(""), update({ select: null }))}
+                >
+                  Show all nodes
+                </button>
+              }
+            />
           ) : (
             <DagGraph
               nodes={graphNodes}

@@ -1,4 +1,3 @@
-import { AlertCircle } from "lucide-react";
 import {
   cloneElement,
   isValidElement,
@@ -10,15 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
-export function ErrorBanner({ error }: { error: unknown }) {
-  if (!error) return null;
-  return (
-    <div className="banner banner--error" role="alert">
-      <AlertCircle size={16} aria-hidden="true" />
-      {error instanceof Error ? error.message : String(error)}
-    </div>
-  );
-}
+export { Empty, ErrorBanner, Loading, NotFound } from "./states";
 
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -29,11 +20,8 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
   );
 }
 
-export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
-}
-
-/** Load data; reload() refetches. With intervalMs, refetches while `poll` is true. */
+/** Load data; reload() refetches. With intervalMs, refetches while `poll` is true. `loading` is true until the
+ * first answer (data or error). */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], intervalMs = 0, poll = false) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -54,7 +42,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], interva
     const t = setInterval(() => void reload(), intervalMs);
     return () => clearInterval(t);
   }, [intervalMs, poll, reload]);
-  return { data, error, reload };
+  return { data, error, reload, loading: data === null && error === null };
 }
 
 /** A labelled form control. The label and hint are tied to the control by id, so the control's

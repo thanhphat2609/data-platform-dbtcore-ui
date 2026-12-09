@@ -5,7 +5,8 @@ import { api, type Project } from "./api";
 const KEY = "dbtui.project";
 
 interface ProjectContextValue {
-  projects: Project[] | null;
+  projects: Project[] | null; // null while loading, or when loading failed (see error)
+  error: unknown;
   projectId: string; // "" = all projects
   project: Project | null;
   setProjectId: (id: string) => void;
@@ -16,12 +17,26 @@ const ProjectContext = createContext<ProjectContextValue | null>(null);
 
 export function ProjectProvider({ children }: { children: ReactNode }) {
   const [projects, setProjects] = useState<Project[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [projectId, setId] = useState(() => localStorage.getItem(KEY) ?? "");
   const setProjectId = useCallback((id: string) => {
     setId(id);
     localStorage.setItem(KEY, id);
   }, []);
-  const reload = useCallback(() => api.projects().then(setProjects, () => setProjects(null)), []);
+  const reload = useCallback(
+    () =>
+      api.projects().then(
+        (p) => {
+          setProjects(p);
+          setError(null);
+        },
+        (e) => {
+          setProjects(null);
+          setError(e);
+        },
+      ),
+    [],
+  );
   useEffect(() => {
     void reload();
   }, [reload]);
@@ -31,7 +46,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     if (projects && projectId && !project) setProjectId("");
   }, [projects, projectId, project, setProjectId]);
   return (
-    <ProjectContext.Provider value={{ projects, projectId: project ? projectId : "", project, setProjectId, reload }}>
+    <ProjectContext.Provider
+      value={{ projects, error, projectId: project ? projectId : "", project, setProjectId, reload }}
+    >
       {children}
     </ProjectContext.Provider>
   );

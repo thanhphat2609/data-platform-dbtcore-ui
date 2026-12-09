@@ -2,7 +2,7 @@
 
 **Strata**: self-hosted web UI and API for dbt Core: edit models in the browser, run and schedule jobs, trigger them via API or GitHub, monitor runs and logs, explore lineage, and get told when a job fails. One VM in production, a codespace for development.
 
-**Status:** milestone 9 done. See the [roadmap](roadmap.md).
+**Status:** milestone 10 done. See the [roadmap](roadmap.md).
 
 ## What it does
 
@@ -15,6 +15,7 @@
 | GitHub | Private repositories (deploy key, token or GitHub App), pull request runs in their own schema with checks |
 | People | Email sign-in, viewer / developer / admin, project-limited API tokens, audit log |
 | Operations | Slack, webhook and email notifications, Prometheus metrics, readiness check, backups and restore |
+| UI | Command palette (Ctrl/Cmd+K), keyboard shortcuts (`?`), light/dark/system theme, clear loading, empty and error states |
 
 ## I want to…
 

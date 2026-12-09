@@ -35,7 +35,7 @@ The first run pulls the dbt image, so it takes a minute or two.
 
 ## Tour
 
-Open port 5173 and sign in as **admin@example.com**.
+Open port 5173 and sign in as **admin@example.com**. Press **Ctrl+K** (⌘K on a Mac) at any time to jump to a page, run or edit a job, or open a recent run; **?** lists every shortcut, and `g` then a key goes to a page (`g j` for Jobs).
 
 1. **Runs.** `load-seeds` and then `transform` (trigger *Upstream job*). Open `transform`: the task graph, each task's status and duration, the live log, and the model and test results.
 2. **Jobs.** Open `transform`: tasks with dependencies, retries and parallelism, *Run after jobs* `load-seeds`, and the **Notifications** section. **Run now** starts it; `load-seeds` shows its schedule and next run.
@@ -43,7 +43,8 @@ Open port 5173 and sign in as **admin@example.com**.
 4. **Studio.** Create a branch from the current one, environment `qa`, schema `dbt_ana`. Open a model, **Preview** (Ctrl+Enter), edit, Ctrl+S, see **Changes**. In the **Terminal** tab: `dbt build`, then `dbt test -s stg_orders`.
 5. **Settings → Notifications.** **Test** on `data-alerts` shows the error a broken channel gives. Point a channel at a receiver you control (a Slack incoming webhook, or a request bin) and **Test** again.
 6. **Users** and **Audit log.** The three people and their roles; every change `make demo` made, by whom.
-7. **Settings → API tokens.** Create a viewer token limited to `jaffle-mini`: what CI or a Prometheus scraper would use.
+7. **Settings → Appearance.** Light, dark or follow the system.
+8. **Settings → API tokens.** Create a viewer token limited to `jaffle-mini`: what CI or a Prometheus scraper would use.
 
 Then sign in as **viewer@example.com** (read only: no Run or Edit buttons, no Studio) and **developer@example.com** (can run and edit jobs and use the Studio, cannot manage connections or users).
 

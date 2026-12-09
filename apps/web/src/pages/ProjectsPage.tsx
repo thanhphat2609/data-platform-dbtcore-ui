@@ -1,15 +1,15 @@
 import { Can } from "../auth";
 import { FolderGit2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { api, type Connection, type Project } from "../api";
-import { Empty, ErrorBanner, PageHeader, useLoad } from "../components/ui";
+import { api } from "../api";
+import { Empty, ErrorBanner, Loading, PageHeader, useLoad } from "../components/ui";
 import { useProject } from "../project";
 import { NewEnvironmentForm } from "./projects/EnvironmentForm";
 import { NewProjectForm } from "./projects/NewProjectForm";
 import { RepoAccess } from "./projects/RepoAccess";
 
 export function ProjectsPage() {
-  const { projects: all, project: selected, setProjectId, reload } = useProject();
+  const { projects: all, error: loadError, project: selected, setProjectId, reload } = useProject();
   const connections = useLoad(() => api.connections());
   const [creating, setCreating] = useState(false);
   const [addingTo, setAddingTo] = useState<string | null>(null);
@@ -44,6 +44,7 @@ export function ProjectsPage() {
           }}
         />
       )}
+      <ErrorBanner error={loadError} onRetry={() => void reload()} />
       <ErrorBanner error={error} />
       {selected && all && all.length > 1 && (
         <p className="muted small">
@@ -53,9 +54,22 @@ export function ProjectsPage() {
           </button>
         </p>
       )}
+      {!all && !loadError && <Loading what="projects" />}
       {all?.length === 0 && (
-        <Empty>
-          No projects yet. A project is a git repository plus the folder that holds <code>dbt_project.yml</code>.
+        <Empty
+          icon={FolderGit2}
+          title="No projects yet"
+          action={
+            <Can role="admin">
+              <button className="btn btn--primary" type="button" onClick={() => setCreating(true)}>
+                <Plus size={14} aria-hidden="true" />
+                New project
+              </button>
+            </Can>
+          }
+        >
+          A project is a git repository plus the folder that holds <code>dbt_project.yml</code>. Add a connection first
+          so its environments have a warehouse.
         </Empty>
       )}
       {shown?.map((p) => (

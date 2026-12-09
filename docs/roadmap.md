@@ -14,19 +14,19 @@ Rough order; each milestone should be usable on its own.
 | 7 | Studio: editor (done) | Browse and edit the project's files on a branch in the browser, commit and push, open a pull request; compile and preview a model |
 | 8 | Studio: dbt terminal (done) | A dbt-only terminal per user in an isolated container (its own branch checkout, dev schema, no host access) |
 | 9 | Production hardening (done) | Hardened run containers (read-only root, no capabilities, process limits); Slack, webhook and email notifications per job; readiness check and Prometheus metrics; backup and restore scripts with a daily timer; production and demo guides |
-| 10 | UI polish (next) | Keyboard navigation, command palette, empty and error states |
+| 10 | UI polish (done) | Command palette (Ctrl/Cmd+K), `g` shortcuts and a `?` list; light, dark or system theme; shared loading, empty (with the next step) and error states (plain words, retry); not-found page; a crashing page stays contained |
+| 11 | Access (proposed, next) | Sign-in with SSO (OIDC), roles per project for people, password reset by email, audit log retention and export |
+| 12 | Runner apart from the API (proposed) | A runner service or rootless Docker, so the API holds no Docker socket; retention for run logs, artifacts and old runs |
+| 13 | Slim CI (proposed) | `state:modified+` against the last production manifest; drop `*_pr_*` schemas when a pull request closes; re-run from the GitHub check |
 
 The Studio needs users first: each developer gets their own branch, schema and container.
 
 Follow-ups noted along the way:
 
-- Drop `*_pr_*` schemas when a pull request closes; "Re-run" from the GitHub check.
-- Slim CI: `state:modified+` against the last production manifest (the artifacts are now read; the comparison is not wired yet).
 - Lineage: column-level lineage, a scheduled `dbt parse` so lineage follows the branch tip, model run-time trends stored in the database.
 - Orchestration: re-run only failed tasks; task timeouts; sensors (wait for a source's freshness); cross-project job dependencies.
 - Per-environment environment variables and dbt `--vars`; dbt version per project.
 - Notifications: retries for a channel that is down, message templates, Microsoft Teams cards, per-project channels.
-- Operations: rootless Docker or a runner service apart from the API (no Docker socket in the API container); retention for run logs, artifacts and old runs; off-site backup copies built in; OpenTelemetry traces.
+- Operations: off-site backup copies built in; OpenTelemetry traces.
 - Studio: resolve merge conflicts and bring the base branch in from the browser; per-person warehouse credentials; remove working copies (and Studio command history) of people who left; a long-lived dbt process for faster compiles; a full shell or VS Code in the browser once containers are hardened.
-- Web: update react-router (an advisory affects the version in use; its fix is a major version).
-- Access: sign-in with SSO (OIDC), roles per project for people, password reset by email, audit log retention and export.
+- Web: update react-router (an advisory affects the version in use; its fix is a major version); browser tests of the UI in CI; a table filter on Runs and Jobs (`/` to focus it).

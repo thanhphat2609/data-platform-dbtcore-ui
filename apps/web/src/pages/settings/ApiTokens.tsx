@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../../api";
 import { access, ROLE_HELP, ROLES, type Role } from "../../api-access";
 import { useAuth } from "../../auth";
-import { Empty, ErrorBanner, Field, useLoad } from "../../components/ui";
+import { Empty, ErrorBanner, Field, Loading, useLoad } from "../../components/ui";
 import { ago } from "../../format";
 
 export function ApiTokens() {
@@ -100,7 +100,9 @@ export function ApiTokens() {
             </div>
           </div>
         )}
-        <ErrorBanner error={tokens.error ?? error} />
+        <ErrorBanner error={tokens.error} onRetry={tokens.reload} />
+        <ErrorBanner error={error} />
+        {tokens.loading && <Loading what="tokens" />}
       </div>
       {tokens.data?.length === 0 ? (
         <div className="card__body">

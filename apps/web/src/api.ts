@@ -178,8 +178,8 @@ export interface JobInput {
 }
 
 const TOKEN_KEY = "dbtui.apiToken";
-export const getToken = (): string => localStorage.getItem(TOKEN_KEY) ?? import.meta.env.VITE_DEV_API_TOKEN ?? "";
-export const setToken = (token: string): void => localStorage.setItem(TOKEN_KEY, token);
+/** An API token stored in this browser: only scripts (screenshots) set one; people sign in. */
+export const getToken = (): string => localStorage.getItem(TOKEN_KEY) ?? "";
 
 export class ApiError extends Error {
   constructor(

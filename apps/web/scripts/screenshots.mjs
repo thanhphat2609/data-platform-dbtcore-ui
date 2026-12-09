@@ -4,7 +4,7 @@
 // Needs:
 // - the API running on :8000 (or DBTUI_API_URL) with some data: a connection, a project with
 //   environments, a few jobs and runs, and an API token. See docs/getting-started/codespaces.md for sample data.
-// - an API token: DBTUI_API_TOKEN, else VITE_DEV_API_TOKEN (set in Codespaces), to find a run to show.
+// - an API token: DBTUI_API_TOKEN, else the first of DBTUI_API_TOKENS (set in Codespaces), to find a run to show.
 // - an admin to sign in as: DBTUI_UI_EMAIL and DBTUI_UI_PASSWORD (environment, never arguments).
 //   Without them the browser uses the API token instead (no user menu, no sign-in page).
 // - a Chromium: npx playwright install chromium (or set CHROMIUM_PATH to an existing binary).
@@ -13,9 +13,9 @@ import { chromium } from "playwright";
 
 const outDir = process.argv[2] ?? "../../docs/images";
 const url = "http://127.0.0.1:4173";
-const token = process.env.DBTUI_API_TOKEN ?? process.env.VITE_DEV_API_TOKEN ?? "";
+const token = process.env.DBTUI_API_TOKEN ?? (process.env.DBTUI_API_TOKENS ?? "").split(",")[0].trim();
 if (!token) {
-  console.error("Set DBTUI_API_TOKEN (or VITE_DEV_API_TOKEN) to an API token.");
+  console.error("Set DBTUI_API_TOKEN (or DBTUI_API_TOKENS) to an API token.");
   process.exit(1);
 }
 

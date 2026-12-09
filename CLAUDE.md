@@ -16,6 +16,7 @@ Self-hosted UI and API for dbt Core. FastAPI backend (`apps/api`), React + Vite 
 - Commands: `make api`, `make web`, `make test`, `make lint`, `make format`, `make up`, `make screenshots` (refresh `docs/images`; needs the API running with sample data).
 - Tests: `make test` (SQLite). Also on Postgres with `DBTUI_TEST_DATABASE_URL`, and a real dbt run with `pytest -m docker` (see `tests/test_docker_e2e.py`).
 - **Every change keeps the pictures current:** if it changes the UI, run `make screenshots` and commit `docs/images`; if it changes components, data flow or infrastructure, update the Mermaid diagram in `README.md` and `docs/architecture/overview.md` (they are the same diagram). Also update `README.md` "Where things stand" and the codemap.
+- Lineage and run results are read from the kept dbt artifacts (`app/artifacts/`), not stored in the database; parse defensively (unknown fields, older manifests). See ADR 0009.
 - Keep SQL portable between SQLite and Postgres (no JSONB, `SKIP LOCKED`, advisory locks). See ADR 0004.
 - Non-prod = Codespaces (`.devcontainer`, `infrastructure/non-prod`). Prod = one VM (`infrastructure/prod`).
 - Do not copy code from reference projects (see `docs/research/reference-projects.md`) without keeping their license notice.

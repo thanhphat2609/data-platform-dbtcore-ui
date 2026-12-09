@@ -15,8 +15,15 @@ apps/api/
   app/api/jobs.py              /jobs: tasks (DAG), parallelism, run_after (other jobs), cron, GitHub triggers
   app/api/runs.py              /runs (job, or environment + tasks/steps), /runs/{id}, /cancel, /logs (SSE, ?task=)
   app/api/run_schemas.py       RunIn, RunOut (with per-task state), run_query
+  app/api/lineage.py           /environments/{id}/lineage (+ /node?id=), /runs/{id}/results
   app/api/tokens.py            /tokens: create (token shown once), list, revoke
   app/api/github.py            /github (status) and /github/webhook (signed; no API token)
+  app/artifacts/manifest.py    Manifest parsing (v10-v12): graph nodes, tests per node, columns, code
+  app/artifacts/results.py     run_results.json parsing: status, timing, failures, message per node
+  app/artifacts/store.py       RunArtifacts: a run's manifest and results (per task, else top level)
+  app/artifacts/cache.py       FileCache: parses cached by path and mtime
+  app/artifacts/lineage.py     Lineage of an environment, node details + history, run results
+  app/artifacts/schemas.py     Response models for lineage, node details and results
   app/connections/adapters.py  Adapter field specs (postgres, redshift, snowflake), default images
   app/connections/secrets.py   SecretBox: Fernet encryption with DBTUI_SECRET_KEY
   app/connections/profiles.py  profiles.yml generation (secrets as env_var references)
@@ -46,6 +53,8 @@ apps/api/
   tests/test_jobs.py           Jobs, steps, scheduler ticks, API tokens, UTC timestamps
   tests/test_dag.py            Task validation and the DAG executor (no database)
   tests/test_orchestration.py  Parallel tasks, retries, cancel, job dependencies, per-job serialization
+  tests/test_lineage.py        Lineage, node details and run results from real (trimmed) dbt artifacts
+  tests/fixtures/              manifest.json and run_results.json from dbt 1.9 (jaffle-mini)
   tests/test_github_webhooks.py Webhooks (PRs, merges, forks), check runs against a fake GitHub
   tests/test_repo_access.py    Deploy keys, tokens, GitHub App access, check-access
   tests/test_migrations.py     Upgrade a database holding data, then downgrade
@@ -55,13 +64,16 @@ apps/web/
   src/App.tsx                  Router and shell (sidebar nav, project switcher)
   src/project.tsx              Selected project (localStorage); Runs, Jobs and Projects show only it
   src/api.ts                   Typed API client, token storage, SSE log reader
+  src/types-lineage.ts         Types of the lineage and results API
   src/format.ts                Durations, relative times, steps parsing, schedule presets, trigger labels, GitHub links
-  src/pages/                   RunsPage, RunDetailPage (task graph, log per task), JobsPage, ProjectsPage, ...
+  src/pages/                   RunsPage, RunDetailPage (task graph, log per task), JobsPage, LineagePage, ProjectsPage, ...
+  src/pages/lineage/           select.ts (dbt-like selectors), NodePanel (tests, columns, code, history, build)
+  src/pages/runs/              RunResults (results table of a finished run)
   src/pages/jobs/              JobForm, TaskEditor (tasks + live graph), JobCells (schedule, triggers)
   src/pages/projects/          NewProjectForm, RepoAccess, AccessFields, EnvironmentForm
-  src/components/              StatusBadge, AnsiLine (ANSI colors via tokens), DagGraph (tasks/jobs), ui.tsx
+  src/components/              StatusBadge, ResultBadge (dbt statuses), AnsiLine, DagGraph (tasks/jobs/lineage), ui.tsx
   src/styles/tokens.css        Design tokens (light + dark + run-status + log colors)
-  src/styles/*.css             base, controls, content, features, orchestration: styles that consume the tokens
+  src/styles/*.css             base, controls, content, features, orchestration, lineage: styles that consume the tokens
   scripts/screenshots.mjs      Captures docs/images/ui-*-{light,dark}.png (make screenshots)
   Caddyfile                    Serves the built SPA in the web image
 scripts/check_structure.py     Line length (120) and file size limits (300 app / 400 tests), run in CI

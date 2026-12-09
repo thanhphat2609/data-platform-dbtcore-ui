@@ -24,8 +24,8 @@ from uuid import uuid4
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session, sessionmaker
 
-from ..db.models import Environment, Job
-from ..runs.create import job_is_active, new_run
+from ..db.models import Job
+from ..runs.create import job_is_active, new_job_run
 from ..runs.manager import RunManager
 from .schedule import as_utc, next_fire
 
@@ -95,8 +95,7 @@ class Scheduler:
                 if job_is_active(s, job.id):
                     log.info("job %s: previous run still active, skipping this tick", job.name)
                     continue
-                env = s.get(Environment, job.environment_id)
-                run = new_run(s, uuid4().hex[:12], env, job.steps, "schedule", job)
+                run = new_job_run(s, uuid4().hex[:12], job, "schedule")
                 s.commit()
                 started.append(run.id)
                 log.info("job %s: started scheduled run %s", job.name, run.id)

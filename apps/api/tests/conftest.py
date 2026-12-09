@@ -32,6 +32,10 @@ class FakeRunner:
         self.exit_codes: dict[str, int] = {}  # per dbt subcommand, e.g. {"test": 1}
         self.block = False  # if True, the run waits until cancelled
         self.ignore_cancel = False  # if True, a cancelled run still exits with exit_code
+        self.exit_sequence: dict[str, list[int]] = {}  # per subcommand, one code per attempt
+        self.delay = 0.0  # seconds each container "runs", to see tasks overlap
+        self.active = 0
+        self.peak = 0  # most containers running at once
         self.seen_profiles: list[str] = []
         self._cancelled: dict[str, asyncio.Event] = {}
         self._current: dict[str, RunSpec] = {}
@@ -40,17 +44,25 @@ class FakeRunner:
         self.specs.append(spec)
         self._current[spec.run_id] = spec
         self._cancelled[spec.run_id] = asyncio.Event()
+        self.active += 1
+        self.peak = max(self.peak, self.active)
         self.seen_profiles.append((Path(spec.profiles_dir) / "profiles.yml").read_text())
 
     async def logs(self, run_id: str) -> AsyncIterator[str]:
         for line in self.lines:
             yield line
+        if self.delay:
+            await asyncio.sleep(self.delay)
         if self.block:
             await self._cancelled[run_id].wait()
 
     async def wait(self, run_id: str) -> RunResult:
+        self.active -= 1
         killed = self._cancelled[run_id].is_set() and not self.ignore_cancel
-        code = self.exit_codes.get(self._current[run_id].command[0], self.exit_code)
+        sub = self._current[run_id].command[0]
+        code = (
+            self.exit_sequence[sub].pop(0) if self.exit_sequence.get(sub) else self.exit_codes.get(sub, self.exit_code)
+        )
         return RunResult(exit_code=143 if killed else code)
 
     async def cancel(self, run_id: str) -> None:
@@ -78,7 +90,7 @@ def make_repo(root: Path, subdir: str = "analytics", profile: str = "shop", pack
     return repo
 
 
-TABLES = ("runs", "jobs", "environments", "projects", "connections", "api_tokens")
+TABLES = ("run_tasks", "runs", "job_dependencies", "jobs", "environments", "projects", "connections", "api_tokens")
 
 
 def reset_database(settings: Settings) -> None:

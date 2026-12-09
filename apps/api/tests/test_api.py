@@ -73,7 +73,11 @@ def test_run_end_to_end_with_generated_profile(client, runner, tmp_path):
 
     spec = runner.specs[0]
     assert spec.project_dir.endswith("/repo/analytics")
-    assert spec.env == {"DBTUI_SECRET_PASSWORD": "s3cret-pw"}
+    assert spec.env == {
+        "DBTUI_SECRET_PASSWORD": "s3cret-pw",
+        "DBT_TARGET_PATH": "target/build",
+        "DBT_LOG_PATH": "logs/build",
+    }
     assert spec.image == "ghcr.io/dbt-labs/dbt-postgres:1.9.latest"
     profile = yaml.safe_load(runner.seen_profiles[0])
     assert profile["shop"]["target"] == "qa"

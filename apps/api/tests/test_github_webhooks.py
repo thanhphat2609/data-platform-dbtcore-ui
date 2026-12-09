@@ -125,3 +125,15 @@ def test_push_to_the_environment_branch_runs_merge_jobs(gh, runner, fake_github,
     assert deliver(gh, "push", {**push, "ref": "refs/heads/feature"}).json()["runs"] == []
     assert deliver(gh, "push", {**push, "deleted": True}).json()["runs"] == []
     assert deliver(gh, "push", {**push, "ref": "refs/tags/v1"}).json()["runs"] == []
+
+
+def test_pull_request_runs_do_not_start_downstream_jobs(gh, runner, github_redirect):
+    sha = git_in(github_redirect, "rev-parse", "HEAD")
+    _, env, job = setup_job(gh, run_on_pull_request=True)
+    body = {"name": "report", "environment_id": env["id"], "steps": [["build"]], "run_after": [job["id"]]}
+    report = gh.post("/api/v1/jobs", headers=AUTH, json=body).json()
+    run_id = deliver(gh, "pull_request", pr_event(8, sha)).json()["runs"][0]
+    assert wait_finished(gh, run_id)["status"] == "success"
+    gh.portal.call(drain, gh)
+    time.sleep(0.2)
+    assert gh.get(f"/api/v1/runs?job_id={report['id']}", headers=AUTH).json() == []

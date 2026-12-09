@@ -35,8 +35,14 @@ def test_steps_run_in_order_in_one_run(client, runner, tmp_path):
     assert run["status"] == "success"
     assert run["steps"] == [["seed"], ["build", "-s", "tag:daily"]] and run["command"] == ["seed"]
     assert [s.command for s in runner.specs] == [["seed"], ["build", "-s", "tag:daily"]]
+    assert [(t["key"], t["depends_on"], t["status"]) for t in run["tasks"]] == [
+        ("seed", [], "success"),
+        ("build", ["seed"], "success"),
+    ]
     log = client.get(f"/api/v1/runs/{run['id']}/logs?follow=false", headers=AUTH).text
-    assert "Step 1/2: dbt seed" in log and "Step 2/2: dbt build -s tag:daily" in log
+    assert "[seed] [dbtui] dbt seed" in log and "[build] [dbtui] dbt build -s tag:daily" in log
+    only_build = client.get(f"/api/v1/runs/{run['id']}/logs?follow=false&task=build", headers=AUTH).text
+    assert only_build and all(line.startswith("[build] ") for line in only_build.splitlines())
 
 
 def test_failed_step_stops_the_run(client, runner, tmp_path):
@@ -46,8 +52,9 @@ def test_failed_step_stops_the_run(client, runner, tmp_path):
         "/api/v1/runs", headers=AUTH, json={"environment_id": ids["environment"]["id"], "steps": [["seed"], ["build"]]}
     )
     run = wait_finished(client, r.json()["id"])
-    assert run["status"] == "failed" and run["error"] == "dbt seed exited with code 1 (step 1 of 2)"
+    assert run["status"] == "failed" and run["error"] == "dbt seed exited with code 1 (task seed)"
     assert [s.command for s in runner.specs] == [["seed"]]
+    assert [t["status"] for t in run["tasks"]] == ["failed", "upstream_failed"]
 
 
 def test_packages_get_dbt_deps_first(client, runner, tmp_path):

@@ -4,12 +4,14 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 
 from .api import connections, environments, github, jobs, projects, runs, tokens
+from .api.deps import new_id
 from .auth import require_token
 from .config import Settings
 from .config import settings as default_settings
 from .db.session import make_engine, migrate, session_factory
 from .github.checks import CheckReporter
 from .github.client import GitHubApp
+from .jobs.dependencies import DependencyTrigger
 from .jobs.scheduler import Scheduler
 from .runner.base import Runner
 from .runner.docker import DockerOptions, DockerRunner
@@ -48,6 +50,7 @@ def create_app(
         run_with = runner or DockerRunner(DockerOptions(cpus=st.run_cpus, memory=st.run_memory, network=st.run_network))
         app.state.github = github_app or GitHubApp(st)
         app.state.manager = RunManager(st, run_with, app.state.sessions, github=app.state.github)
+        app.state.manager.add_listener(DependencyTrigger(app.state.sessions, app.state.manager, new_id))
         if app.state.github.configured:
             app.state.manager.add_listener(CheckReporter(app.state.github, app.state.sessions, st.public_url).sync)
         # Close the GitHub checks of runs a restart interrupted.

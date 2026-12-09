@@ -24,7 +24,7 @@ from sqlalchemy.orm import Session
 from ..db.models import Environment, Job, Project, Run
 from ..git.access import host_of, repo_path_of
 from ..runner.base import RunStatus
-from ..runs.create import job_is_active, new_run
+from ..runs.create import job_is_active, new_job_run
 
 log = logging.getLogger("dbtui.github")
 
@@ -86,13 +86,11 @@ def handle_pull_request(s: Session, payload: dict, host: str, new_id) -> Outcome
                 Run.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]),
             )
         ).all()
-        run = new_run(
+        run = new_job_run(
             s,
             new_id(),
-            env,
-            job.steps,
-            "pull_request",
             job,
+            "pull_request",
             sha=sha,
             pull_request=number,
             target_schema=f"{env.target_schema}_pr_{number}",
@@ -111,11 +109,11 @@ def handle_push(s: Session, payload: dict, host: str, new_id) -> Outcome:  # noq
     branch = ref[len("refs/heads/") :]
     repo = ((payload.get("repository") or {}).get("full_name") or "").lower()
     out = Outcome()
-    for job, env in _jobs_for(s, host, repo, branch, Job.run_on_merge):
+    for job, _env in _jobs_for(s, host, repo, branch, Job.run_on_merge):
         if job_is_active(s, job.id):
             log.warning("Skipping merge run of job %s: it is already running", job.name)
             continue
-        run = new_run(s, new_id(), env, job.steps, "merge", job, sha=sha, github_repo=repo)
+        run = new_job_run(s, new_id(), job, "merge", sha=sha, github_repo=repo)
         out.created.append(run.id)
     s.commit()
     out.message = f"{len(out.created)} run(s) for {branch}"

@@ -5,7 +5,7 @@ import { api, followLogs } from "../api";
 import { AnsiLine } from "../components/AnsiLine";
 import { StatusBadge } from "../components/StatusBadge";
 import { ErrorBanner, PageHeader, useLoad } from "../components/ui";
-import { duration, isActive, stepsText } from "../format";
+import { TRIGGER_LABEL, duration, githubLink, isActive, stepsText } from "../format";
 
 export function RunDetailPage() {
   const { runId = "" } = useParams();
@@ -55,9 +55,13 @@ export function RunDetailPage() {
             {r.job_name && <span className="pill">{r.job_name}</span>}{r.job_name && " "}
             <span className="mono">{stepsText(r.steps)}</span>
           </dd></div>
-          <div><dt>Commit</dt><dd className="mono">{r.git_branch}{r.git_sha ? ` @ ${r.git_sha.slice(0, 12)}` : ""}</dd></div>
+          <div><dt>Commit</dt><dd className="mono">
+            {r.pull_request ? `PR #${r.pull_request} → ${r.git_branch}` : r.git_branch}{r.git_sha ? ` @ ${r.git_sha.slice(0, 12)}` : ""}
+            {githubLink(r) && <> · <a href={githubLink(r)!} target="_blank" rel="noreferrer">GitHub</a></>}
+          </dd></div>
+          <div><dt>Schema</dt><dd className="mono">{r.target_schema}</dd></div>
           <div><dt>Duration</dt><dd className="mono">{duration(r)}</dd></div>
-          <div><dt>Triggered by</dt><dd>{{ ui: "UI", api: "API", schedule: "Schedule" }[r.trigger] ?? r.trigger}</dd></div>
+          <div><dt>Triggered by</dt><dd>{TRIGGER_LABEL[r.trigger] ?? r.trigger}</dd></div>
           {r.error && <div className="meta__wide"><dt>Error</dt><dd>{r.error}</dd></div>}
         </dl>
       )}

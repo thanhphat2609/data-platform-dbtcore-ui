@@ -1,12 +1,11 @@
-import { Play, X } from "lucide-react";
+import { GitPullRequest, Play, X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type Job, type Project } from "../api";
 import { StatusBadge } from "../components/StatusBadge";
 import { Empty, ErrorBanner, Field, PageHeader, useLoad } from "../components/ui";
-import { ago, duration, formatSeconds, isActive, parseSteps, stepsText } from "../format";
-
-const TRIGGER_LABEL = { ui: "UI", api: "API", schedule: "Schedule" } as const;
+import { TRIGGER_LABEL, ago, duration, formatSeconds, githubLink, isActive, parseSteps, stepsText } from "../format";
+import { useProject } from "../project";
 
 function RunJobPanel({ projects, jobs, onClose }: { projects: Project[]; jobs: Job[]; onClose: () => void }) {
   const navigate = useNavigate();
@@ -72,9 +71,10 @@ function RunJobPanel({ projects, jobs, onClose }: { projects: Project[]; jobs: J
 
 export function RunsPage() {
   const [open, setOpen] = useState(false);
-  const runs = useLoad(() => api.runs("?limit=100"), [], 3000, true);
-  const projects = useLoad(() => api.projects(), []);
-  const jobs = useLoad(() => api.jobs(), []);
+  const { projects: allProjects, projectId, project } = useProject();
+  const runs = useLoad(() => api.runs(`?limit=100${projectId ? `&project_id=${projectId}` : ""}`), [projectId], 3000, true);
+  const jobs = useLoad(() => api.jobs(projectId), [projectId]);
+  const projects = { data: allProjects && project ? [project] : allProjects };
   const list = runs.data ?? [];
 
   const kpis = useMemo(() => {
@@ -108,7 +108,7 @@ export function RunsPage() {
         <div className="kpi"><span>Active now</span><strong>{kpis.active}</strong></div>
       </section>
       {runs.data && list.length === 0 ? (
-        <Empty>No runs yet. Use <strong>New run</strong> to start one, or trigger one through the API.</Empty>
+        <Empty>No runs{project ? ` in ${project.name}` : ""} yet. Use <strong>New run</strong> to start one, or trigger one through the API.</Empty>
       ) : (
         <table className="table">
           <thead>
@@ -124,9 +124,14 @@ export function RunsPage() {
                   <span className="mono">{stepsText(r.steps)}</span>
                 </td>
                 <td><StatusBadge status={r.status} /></td>
-                <td>{TRIGGER_LABEL[r.trigger] ?? r.trigger}</td>
+                <td className="nowrap">{TRIGGER_LABEL[r.trigger] ?? r.trigger}</td>
                 <td className="mono nowrap" title={r.git_sha ?? undefined}>
-                  {r.git_sha ? r.git_sha.slice(0, 7) : "—"} <span className="muted truncate">{r.git_branch}</span>
+                  {r.git_sha ? r.git_sha.slice(0, 7) : "—"}{" "}
+                  {r.pull_request ? (
+                    <a className="plain-link pr-link" href={githubLink(r) ?? undefined} target="_blank" rel="noreferrer">
+                      <GitPullRequest size={12} aria-hidden="true" />#{r.pull_request}
+                    </a>
+                  ) : <span className="muted truncate">{r.git_branch}</span>}
                 </td>
                 <td className="mono nowrap">{duration(r)}</td>
                 <td className="muted nowrap">{ago(r.created_at)}</td>

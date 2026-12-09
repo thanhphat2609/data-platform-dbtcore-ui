@@ -1,6 +1,8 @@
 """Jobs: saved dbt steps for one environment, optionally on a cron schedule.
 
 Start a job with POST /api/v1/runs and {"job_id": ...} (or {"project": ..., "job": ...}).
+With the GitHub App, a job can also run on pull requests into its environment's branch and on
+pushes (merges) to it: see app/github/webhooks.py.
 """
 from datetime import UTC, datetime
 
@@ -27,6 +29,8 @@ class JobIn(BaseModel):
     schedule_cron: str | None = None
     schedule_timezone: str = "UTC"
     schedule_enabled: bool = False
+    run_on_pull_request: bool = False
+    run_on_merge: bool = False
 
 
 class JobPatch(BaseModel):
@@ -36,6 +40,8 @@ class JobPatch(BaseModel):
     schedule_cron: str | None = None  # "" removes the schedule
     schedule_timezone: str | None = None
     schedule_enabled: bool | None = None
+    run_on_pull_request: bool | None = None
+    run_on_merge: bool | None = None
 
 
 class LastRun(BaseModel):
@@ -58,6 +64,9 @@ class JobOut(BaseModel):
     schedule_timezone: str
     schedule_enabled: bool
     next_run_at: datetime | None
+    run_on_pull_request: bool
+    run_on_merge: bool
+    git_branch: str
     last_run: LastRun | None
     created_at: datetime
     updated_at: datetime
@@ -76,6 +85,7 @@ def _out(s: Session, job: Job) -> JobOut:
         environment_id=env.id, environment_name=env.name, steps=job.steps,
         schedule_cron=job.schedule_cron, schedule_timezone=job.schedule_timezone,
         schedule_enabled=job.schedule_enabled, next_run_at=job.next_run_at,
+        run_on_pull_request=job.run_on_pull_request, run_on_merge=job.run_on_merge, git_branch=env.git_branch,
         last_run=LastRun(id=last.id, status=RunStatus(last.status), created_at=last.created_at,
                          started_at=last.started_at, finished_at=last.finished_at) if last else None,
         created_at=job.created_at, updated_at=job.updated_at,
@@ -116,6 +126,7 @@ def create_job(body: JobIn, s: Session = Depends(get_session)) -> JobOut:
             steps=check_steps(body.steps),
             schedule_cron=check_cron(body.schedule_cron) if body.schedule_cron else None,
             schedule_timezone=check_timezone(body.schedule_timezone), schedule_enabled=body.schedule_enabled,
+            run_on_pull_request=body.run_on_pull_request, run_on_merge=body.run_on_merge,
         )
         if job.schedule_enabled and not job.schedule_cron:
             raise ValueError("Set a schedule before enabling it")
@@ -156,6 +167,10 @@ def update_job(job_id: str, body: JobPatch, s: Session = Depends(get_session)) -
             job.schedule_timezone = check_timezone(body.schedule_timezone)
         if body.schedule_enabled is not None:
             job.schedule_enabled = body.schedule_enabled
+        if body.run_on_pull_request is not None:
+            job.run_on_pull_request = body.run_on_pull_request
+        if body.run_on_merge is not None:
+            job.run_on_merge = body.run_on_merge
         if job.schedule_enabled and not job.schedule_cron:
             raise ValueError("Set a schedule before enabling it")
     except ValueError as exc:

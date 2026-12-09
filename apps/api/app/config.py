@@ -44,6 +44,18 @@ class Settings(BaseSettings):
     # (claims are atomic, so leaving it on is safe, just redundant).
     scheduler_enabled: bool = True
     scheduler_poll_seconds: float = 30
+    # GitHub App (optional): runs jobs on pull requests and merges, reports check runs, and
+    # gives projects with "GitHub App" access a token to clone. See docs/infrastructure/github.md.
+    github_app_id: str = ""
+    # PEM text (newlines may be written as \n) or a path to the .pem file.
+    github_app_private_key: str = ""
+    github_app_private_key_file: str = ""
+    # Secret set on the App's webhook; webhooks are refused until it is set.
+    github_webhook_secret: str = ""
+    # https://api.github.com, or https://HOST/api/v3 for GitHub Enterprise Server.
+    github_api_url: str = "https://api.github.com"
+    # Public address of this UI, for links from GitHub checks, e.g. https://dbt.example.com
+    public_url: str = ""
     # Allow projects whose git URL is a local path. Development only.
     allow_local_repos: bool = False
 
@@ -62,6 +74,10 @@ class Settings(BaseSettings):
     @property
     def logs_path(self) -> Path:
         return self.data_path / "logs"
+
+    @property
+    def known_hosts_path(self) -> Path:
+        return self.data_path / "ssh" / "known_hosts"
 
     @property
     def artifacts_path(self) -> Path:

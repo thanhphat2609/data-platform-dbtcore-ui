@@ -79,6 +79,10 @@ curl -s localhost:8000/api/v1/runs -H "$H" -H "Content-Type: application/json" \
 
 The first run pulls the dbt image (`ghcr.io/dbt-labs/dbt-postgres`), so it takes longer. Run containers use the host network in dev (`DBTUI_RUN_NETWORK=host`) so they can reach the warehouse on `127.0.0.1`.
 
+## Private repositories and GitHub
+
+A project can clone a private repository with a deploy key (generated on the Projects page), an access token, or the GitHub App, and jobs can run on pull requests and merges. Setup and the security notes: [GitHub](../infrastructure/github.md). To try triggers without exposing your codespace, replay a webhook delivery from GitHub, or post a signed payload to `/api/v1/github/webhook` yourself (see `apps/api/tests/test_github.py` for the shape).
+
 ## Refresh the screenshots
 
 With the API running and some runs in the list:

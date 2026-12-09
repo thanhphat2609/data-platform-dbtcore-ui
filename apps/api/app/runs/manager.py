@@ -12,7 +12,7 @@ import asyncio
 import logging
 import os
 import shutil
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -25,7 +25,8 @@ from ..connections.profiles import ProfileError, build_profiles, read_profile_na
 from ..connections.secrets import SecretBox, SecretsUnavailable
 from ..db.models import Connection, Environment, Project, Run
 from ..runner.base import Runner, RunSpec, RunStatus
-from .checkout import CheckoutError, clone
+from ..git.access import AccessError, resolve_access
+from .checkout import CheckoutError, Git
 
 log = logging.getLogger("dbtui.runs")
 
@@ -38,8 +39,9 @@ def _now() -> datetime:
 
 
 class RunManager:
-    def __init__(self, settings: Settings, runner: Runner, sessions: sessionmaker[Session]) -> None:
+    def __init__(self, settings: Settings, runner: Runner, sessions: sessionmaker[Session], github=None) -> None:  # noqa: ANN001
         self._settings = settings
+        self._github = github  # GitHubApp or None: installation tokens for "github_app" projects
         self._secrets = SecretBox(settings.secret_key)
         self._runner = runner
         self._sessions = sessions
@@ -47,24 +49,46 @@ class RunManager:
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._cancel_requested: set[str] = set()
         self._stopping: set[asyncio.Task[None]] = set()
+        # Called with the run id when a run is queued, starts and finishes (GitHub checks).
+        self._listeners: list[Callable[[str], Awaitable[None]]] = []
+        self._notifying: set[asyncio.Task[None]] = set()
 
     # ---- lifecycle -------------------------------------------------------------------------
 
-    def recover_interrupted(self) -> int:
-        """Runs left queued/running by a previous process can't be resumed: mark them failed."""
+    def recover_interrupted(self) -> list[str]:
+        """Runs left queued/running by a previous process can't be resumed: mark them failed.
+        Returns their ids (to update GitHub checks once the loop runs)."""
+        active = [RunStatus.QUEUED, RunStatus.RUNNING]
         with self._sessions.begin() as s:
-            result = s.execute(
-                update(Run)
-                .where(Run.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]))
-                .values(status=RunStatus.FAILED, error="Interrupted: the API restarted", finished_at=_now())
-            )
-            return result.rowcount or 0
+            ids = list(s.scalars(select(Run.id).where(Run.status.in_(active))))
+            if ids:
+                s.execute(
+                    update(Run).where(Run.id.in_(ids), Run.status.in_(active))
+                    .values(status=RunStatus.FAILED, error="Interrupted: the API restarted", finished_at=_now())
+                )
+            return ids
+
+    def notify(self, run_ids: list[str]) -> None:
+        """Tell listeners about runs changed outside the manager (e.g. recovered ones)."""
+        for run_id in run_ids:
+            self._notify(run_id)
 
     async def shutdown(self) -> None:
         for run_id in list(self._tasks):
             await self.cancel(run_id)
         if self._tasks:
             await asyncio.gather(*self._tasks.values(), return_exceptions=True)
+        if self._notifying:  # let final status updates reach GitHub, briefly
+            await asyncio.wait(set(self._notifying), timeout=10)
+
+    def add_listener(self, listener: Callable[[str], Awaitable[None]]) -> None:
+        self._listeners.append(listener)
+
+    def _notify(self, run_id: str) -> None:
+        for listener in self._listeners:
+            task = asyncio.get_running_loop().create_task(listener(run_id))
+            self._notifying.add(task)
+            task.add_done_callback(self._notifying.discard)
 
     # ---- public API ------------------------------------------------------------------------
 
@@ -76,6 +100,7 @@ class RunManager:
         task = asyncio.get_running_loop().create_task(self._execute(run_id), name=f"run-{run_id}")
         self._tasks[run_id] = task
         task.add_done_callback(lambda _t: self._tasks.pop(run_id, None))
+        self._notify(run_id)
 
     async def cancel(self, run_id: str) -> bool:
         """Request cancellation. Returns False if the run is not active in this process."""
@@ -140,6 +165,7 @@ class RunManager:
                         say("[dbtui] Cancelled before it started")
                         return
                     await asyncio.to_thread(self._set, run_id, status=RunStatus.RUNNING, started_at=_now())
+                    self._notify(run_id)
                     await self._run(run_id, run_dir, say)
             except Exception as exc:  # anything unexpected ends the run as failed, never hangs it
                 log.exception("run %s crashed", run_id)
@@ -150,6 +176,7 @@ class RunManager:
             finally:
                 self._cancel_requested.discard(run_id)
                 shutil.rmtree(run_dir, ignore_errors=True)
+                self._notify(run_id)  # the final status is stored by now
 
     def _fail(self, run_id: str, error: str) -> None:
         self._set(run_id, status=RunStatus.FAILED, error=error, finished_at=_now())
@@ -166,9 +193,18 @@ class RunManager:
 
         checkout_dir = run_dir / "repo"
         say(f"[dbtui] Environment '{env.name}' of project '{project.name}', connection '{conn.name}'")
-        say(f"[dbtui] Cloning {project.git_url} ({run.git_branch})")
+        if run.pull_request:
+            say(f"[dbtui] Pull request #{run.pull_request} into {run.git_branch}")
+        what = run.requested_sha[:12] if run.requested_sha else run.git_branch
+        say(f"[dbtui] Cloning {project.git_url} ({what})")
         try:
-            sha = await clone(project.git_url, run.git_branch, checkout_dir)
+            access = await resolve_access(project, self._secrets, self._github)
+            async with Git(project.git_url, access, run_dir, self._settings.known_hosts_path) as git:
+                sha = await git.clone(checkout_dir, run.git_branch, run.requested_sha, run.pull_request)
+        except AccessError as exc:
+            say(f"[dbtui] Repository access: {exc}")
+            await asyncio.to_thread(self._fail, run_id, "Repository access failed")
+            return
         except CheckoutError as exc:
             say(f"[dbtui] Checkout failed: {exc}")
             await asyncio.to_thread(self._fail, run_id, "Checkout failed")
@@ -190,12 +226,13 @@ class RunManager:
             say(f"[dbtui] {exc}")
             await asyncio.to_thread(self._fail, run_id, str(exc))
             return
+        schema = run.target_schema or env.target_schema  # pull request runs have their own
         profiles_text, secret_env = build_profiles(
-            profile_name, env.name, adapter, conn.config, secrets, env.target_schema, env.threads
+            profile_name, env.name, adapter, conn.config, secrets, schema, env.threads
         )
         profiles_dir = run_dir / "profiles"
         write_profiles(profiles_dir, profiles_text)
-        say(f"[dbtui] Using profile '{profile_name}', target '{env.name}', schema '{env.target_schema}'")
+        say(f"[dbtui] Using profile '{profile_name}', target '{env.name}', schema '{schema}'")
         image = self._settings.image_overrides.get(adapter.type, adapter.default_image)
 
         if run_id in self._cancel_requested:  # cancelled while cloning

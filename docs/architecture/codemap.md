@@ -20,6 +20,9 @@ apps/api/
   app/api/users.py             /users (admins): add, role, disable, reset password; keeps one active admin
   app/api/audit.py             /audit (admins): newest first, filter by actor, action, target
   app/api/tokens.py            /tokens: create (token shown once), list, revoke
+  app/api/studio.py            /studio/{project}: open or switch a branch, status, diff, discard, commit + push, pull, PR
+  app/api/studio_files.py      /studio/{project}: files, file read/write/delete, move, compile, preview
+  app/api/studio_support.py    Studio route helpers: the person, project and workspace; error mapping
   app/api/github.py            /github (status) and /github/webhook (signed; no API token)
   app/artifacts/manifest.py    Manifest parsing (v10-v12): graph nodes, tests per node, columns, code
   app/artifacts/results.py     run_results.json parsing: status, timing, failures, message per node
@@ -31,7 +34,7 @@ apps/api/
   app/connections/secrets.py   SecretBox: Fernet encryption with DBTUI_SECRET_KEY
   app/connections/profiles.py  profiles.yml generation (secrets as env_var references)
   app/db/models.py             Connection, Project, Environment, Job, JobDependency, Run, RunTask, ApiToken, User,
-                               UserSession, AuditEvent; UTCDateTime
+                               UserSession, AuditEvent, StudioWorkspace; UTCDateTime
   app/git/access.py            Repository access: deploy keys, tokens, App; git env (no argv secrets); URL parsing
   app/git/project_access.py    Setting a project's repository access (API side); GitHub repo of a project
   app/github/client.py         GitHubApp: app JWT (RS256), installation tokens (cached), check runs
@@ -54,9 +57,14 @@ apps/api/
   app/users/policy.py          The role each route needs; routes a project-limited token may use
   app/users/sessions.py        Session cookies: start, look up, end (hashes only)
   app/users/audit.py           Audit events and the middleware that records every change
+  app/studio/service.py        Studio: where working copies live, a lock per copy, git credentials per operation
+  app/studio/repo.py           WorkingCopy: clone, switch, status, diff, discard, commit, push, pull (git subprocesses)
+  app/studio/paths.py          Safe paths inside a working copy, file list, text read/write, move, delete
+  app/studio/dbt.py            StudioDbt: compile/preview in a container via the Runner, own schema, deps first
+  app/studio/events.py         Reads dbt --log-format json: compiled SQL, preview rows, errors
   app/runner/base.py           Runner protocol, RunSpec, RunResult, RunStatus
   app/runner/docker.py         DockerRunner + build_docker_command (pure, unit-tested)
-  migrations/                  Alembic (render_as_batch for SQLite); 0004 = tasks, run_tasks, job_dependencies; 0005 = users
+  migrations/                  Alembic (render_as_batch for SQLite); 0004 = tasks, run_tasks, job_dependencies; 0005 = users; 0006 = studio workspaces
   tests/conftest.py            FakeRunner, temp git repos, settings (SQLite or DBTUI_TEST_DATABASE_URL), GitHub fixtures
   tests/github_support.py      Fake GitHub (httpx.MockTransport), signed webhook delivery, helpers
   tests/test_jobs.py           Jobs, steps, scheduler ticks, API tokens, UTC timestamps
@@ -64,6 +72,9 @@ apps/api/
   tests/test_orchestration.py  Parallel tasks, retries, cancel, job dependencies, per-job serialization
   tests/test_users.py          Setup, sign-in, CSRF, roles, users admin, password change, throttling
   tests/test_access.py         Token roles and owners, project-scoped tokens, audit log
+  tests/test_studio.py         Studio: branches, files, path safety, roles, commit + push, pull, pull requests
+  tests/test_studio_dbt.py     Studio compile and preview (FakeRunner), dbt JSON events
+  tests/test_docker_studio.py  Studio compile and preview with real dbt (opt-in: pytest -m docker)
   tests/users_support.py       Sign in as a user in tests (explicit session cookies)
   tests/test_lineage.py        Lineage, node details and run results from real (trimmed) dbt artifacts
   tests/fixtures/              manifest.json and run_results.json from dbt 1.9 (jaffle-mini)
@@ -75,6 +86,7 @@ apps/api/
 apps/web/
   src/App.tsx                  Router and shell (sidebar nav, project switcher)
   src/auth.tsx                 AuthProvider (sign-in gate), useAuth, <Can role> to hide actions
+  src/api-studio.ts            Studio API + types
   src/api-access.ts            Sign-in, users, tokens and audit API + types
   src/project.tsx              Selected project (localStorage); Runs, Jobs and Projects show only it
   src/api.ts                   Typed API client, token storage, SSE log reader
@@ -84,13 +96,15 @@ apps/web/
   src/pages/settings/          Account (password), ApiTokens (role, project), GitHubApp
   src/pages/SignInPage.tsx     Sign in, or create the first admin with a bootstrap token
   src/pages/UsersPage.tsx      Users (admins); AuditPage.tsx: audit log (admins)
+  src/pages/StudioPage.tsx     Studio: branch, file tree, editor, results and changes (loaded on demand)
+  src/pages/studio/            BranchForm, FileTree, CodeEditor (CodeMirror), EditorBar, OutputPanel, ChangesPanel
   src/pages/lineage/           select.ts (dbt-like selectors), NodePanel (tests, columns, code, history, build)
   src/pages/runs/              RunResults (results table of a finished run)
   src/pages/jobs/              JobForm, TaskEditor (tasks + live graph), JobCells (schedule, triggers)
   src/pages/projects/          NewProjectForm, RepoAccess, AccessFields, EnvironmentForm
   src/components/              StatusBadge, ResultBadge (dbt statuses), AnsiLine, DagGraph (tasks/jobs/lineage), ui.tsx
   src/styles/tokens.css        Design tokens (light + dark + run-status + log colors)
-  src/styles/*.css             base, controls, content, features, orchestration, lineage, access: styles that consume the tokens
+  src/styles/*.css             base, controls, content, features, orchestration, lineage, access, studio: styles that consume the tokens
   scripts/screenshots.mjs      Captures docs/images/ui-*-{light,dark}.png (make screenshots)
   Caddyfile                    Serves the built SPA in the web image
 scripts/check_structure.py     Line length (120) and file size limits (300 app / 400 tests), run in CI

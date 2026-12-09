@@ -52,4 +52,4 @@ Optional. Set `DBTUI_GITHUB_WEBHOOK_SECRET` (and the App's ID and key file, for 
 
 ## Where run data lives
 
-`/var/lib/dbtui` is mounted at the same path in the API container, because run containers are started by the host's Docker daemon and their bind mounts are resolved on the host. `workspaces/` holds per-run checkouts (deleted after each run); `data/` holds logs, artifacts and `ssh/known_hosts` (SSH host keys recorded for deploy-key projects).
+`/var/lib/dbtui` is mounted at the same path in the API container, because run containers are started by the host's Docker daemon and their bind mounts are resolved on the host. `workspaces/` holds per-run checkouts (deleted after each run) and `workspaces/studio/`, each developer's Studio working copy per project (kept; deleted with the project). Their commits are pushed at once, so a lost disk loses only uncommitted edits; `data/` holds logs, artifacts and `ssh/known_hosts` (SSH host keys recorded for deploy-key projects).

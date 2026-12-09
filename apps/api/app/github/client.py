@@ -141,3 +141,19 @@ class GitHubApp:
         await self._request(
             "PATCH", f"/repos/{repo}/check-runs/{check_run_id}", await self.installation_token(repo), body
         )
+
+    async def find_pull_request(self, repo: str, branch: str) -> str | None:
+        """The URL of the open pull request from ``branch`` (same repository), if there is one."""
+        owner = repo.split("/")[0]
+        token = await self.installation_token(repo)
+        found = await self._request("GET", f"/repos/{repo}/pulls?state=open&head={owner}:{branch}", token)
+        return found[0]["html_url"] if isinstance(found, list) and found else None
+
+    async def create_pull_request(self, repo: str, head: str, base: str, title: str, body: str) -> str:
+        data = await self._request(
+            "POST",
+            f"/repos/{repo}/pulls",
+            await self.installation_token(repo),
+            {"title": title, "head": head, "base": base, "body": body},
+        )
+        return data["html_url"]

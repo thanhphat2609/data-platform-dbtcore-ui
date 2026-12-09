@@ -21,6 +21,8 @@ On **Projects**, each project has **Repository access**:
 
 **Check access** lists the repository's branches with the stored credentials and warns about environments whose branch does not exist.
 
+**The Studio pushes**, so it needs write access: a deploy key with "Allow write access", a token with *Contents: read and write*, or the GitHub App with Contents *Read and write*. With read-only access, runs work and Studio commits fail at the push (the commit stays in the working copy until it can be pushed). Branches that environments deploy from never take Studio commits; protect them on GitHub too.
+
 Credentials are encrypted with `DBTUI_SECRET_KEY` and never returned by the API. Git receives them through its environment, or a key file readable only by the API user that is deleted after the clone.
 
 **SSH host keys.** The first SSH connection to a host records its key in `DBTUI_DATA_DIR/ssh/known_hosts`; a changed key is refused afterwards. To pin keys before the first connection, write that file yourself, for example with the keys GitHub publishes at `https://api.github.com/meta` (`ssh_keys`), each line prefixed with `github.com `.
@@ -46,7 +48,7 @@ Pull request schemas are not dropped automatically yet. Drop old `*_pr_*` schema
 
 1. On GitHub: *Settings → Developer settings → GitHub Apps → New GitHub App* (for an organization, under the organization's settings).
    - **Webhook URL**: from Settings → GitHub in the UI. **Webhook secret**: the value of `DBTUI_GITHUB_WEBHOOK_SECRET`.
-   - **Repository permissions**: Checks *Read and write*, Contents *Read-only*, Pull requests *Read-only*, Metadata *Read-only*.
+   - **Repository permissions**: Checks *Read and write*, Contents *Read-only*, Pull requests *Read-only*, Metadata *Read-only*. For the Studio (commit, push and open pull requests), Contents and Pull requests *Read and write*.
    - **Subscribe to events**: *Pull request*, *Push*.
 2. Create the App, note its **App ID**, and **Generate a private key** (a `.pem` file).
 3. Install the App on the repositories your projects use.

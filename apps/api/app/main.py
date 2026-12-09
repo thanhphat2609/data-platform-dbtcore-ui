@@ -3,7 +3,21 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 
-from .api import audit, auth_routes, connections, environments, github, jobs, lineage, projects, runs, tokens, users
+from .api import (
+    audit,
+    auth_routes,
+    connections,
+    environments,
+    github,
+    jobs,
+    lineage,
+    projects,
+    runs,
+    studio,
+    studio_files,
+    tokens,
+    users,
+)
 from .api.auth_routes import Throttle
 from .api.deps import new_id
 from .auth import require_auth
@@ -17,6 +31,7 @@ from .jobs.scheduler import Scheduler
 from .runner.base import Runner
 from .runner.docker import DockerOptions, DockerRunner
 from .runs.manager import RunManager
+from .studio.service import Studio
 from .users.audit import audit_middleware
 
 
@@ -53,6 +68,7 @@ def create_app(
         run_with = runner or DockerRunner(DockerOptions(cpus=st.run_cpus, memory=st.run_memory, network=st.run_network))
         app.state.github = github_app or GitHubApp(st)
         app.state.manager = RunManager(st, run_with, app.state.sessions, github=app.state.github)
+        app.state.studio = Studio(st, run_with, github=app.state.github)
         app.state.manager.add_listener(DependencyTrigger(app.state.sessions, app.state.manager, new_id))
         if app.state.github.configured:
             app.state.manager.add_listener(CheckReporter(app.state.github, app.state.sessions, st.public_url).sync)
@@ -68,14 +84,15 @@ def create_app(
             await app.state.manager.shutdown()
             engine.dispose()
 
-    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.5.0", lifespan=lifespan)
+    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.6.0", lifespan=lifespan)
     app.middleware("http")(audit_middleware)
 
     @app.get("/api/v1/health", tags=["health"])
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    for module in (connections, projects, environments, jobs, runs, lineage, tokens, users, audit):
+    routers = (connections, projects, environments, jobs, runs, lineage, studio, studio_files, tokens, users, audit)
+    for module in routers:
         app.include_router(module.router, dependencies=[Depends(require_auth)])
     # Sign-in routes: status, setup and login are open; the others check the caller themselves.
     app.include_router(auth_routes.router)

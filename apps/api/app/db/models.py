@@ -11,6 +11,7 @@ ApiToken     an API token created in the UI (only its SHA-256 hash is stored), w
 User         someone who signs in: email, scrypt password hash, role (viewer, developer, admin)
 UserSession  a signed-in browser (only the SHA-256 hash of its cookie is stored)
 AuditEvent   who did what: every change made through the API, sign-ins and failed sign-ins
+StudioWorkspace  one person's working copy of a project in the Studio: branch, dev environment and schema
 """
 
 from datetime import UTC, datetime
@@ -237,3 +238,21 @@ class AuditEvent(Base):
     action: Mapped[str] = mapped_column(String(100))  # e.g. "run.create", "job.update", "auth.login"
     target_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class StudioWorkspace(Base):
+    __tablename__ = "studio_workspaces"
+    __table_args__ = (UniqueConstraint("user_id", "project_id", name="uq_studio_user_project"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    project_id: Mapped[str] = mapped_column(ForeignKey("projects.id", ondelete="CASCADE"), index=True)
+    # The connection compile and preview use; the schema is the person's own (dev_schema).
+    environment_id: Mapped[str | None] = mapped_column(
+        ForeignKey("environments.id", ondelete="SET NULL"), nullable=True
+    )
+    branch: Mapped[str] = mapped_column(String(255))
+    base_branch: Mapped[str] = mapped_column(String(255))  # where its pull requests go
+    dev_schema: Mapped[str] = mapped_column(String(128))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=utcnow)

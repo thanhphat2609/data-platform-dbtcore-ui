@@ -81,6 +81,12 @@ The first time you open the UI it asks you to create the first admin. Give it th
 
 The first run pulls the dbt image (`ghcr.io/dbt-labs/dbt-postgres`), so it takes longer. Run containers use the host network in dev (`DBTUI_RUN_NETWORK=host`) so they can reach the warehouse on `127.0.0.1`.
 
+## Edit in the Studio
+
+Open **Studio** (developers and admins). Create a branch from `main`, pick the environment whose connection to use, and keep the suggested schema (`dbt_<you>`): your previews read from and compile into it, apart from everyone else's. Open a model, then **Compile** to see its SQL or **Preview** (Ctrl+Enter) for its first rows; the **Scratch query** takes any SQL with `ref()` and macros. Ctrl+S saves. **Changes** shows the diff; **Commit and push** pushes your branch, then open a pull request. A preview of a model reads its parents from your schema, so build them there once (for the sample project: a job with `dbt build` in an environment whose schema is yours, or `dbt build` from a terminal).
+
+To push from the Studio, the project's repository access needs write rights (see [GitHub](../infrastructure/github.md)). The sample project (a local path) accepts pushes to new branches.
+
 ## Private repositories and GitHub
 
 A project can clone a private repository with a deploy key (generated on the Projects page), an access token, or the GitHub App, and jobs can run on pull requests and merges. Setup and the security notes: [GitHub](../infrastructure/github.md). To try triggers without exposing your codespace, replay a webhook delivery from GitHub, or post a signed payload to `/api/v1/github/webhook` yourself (see `apps/api/tests/test_github.py` for the shape).

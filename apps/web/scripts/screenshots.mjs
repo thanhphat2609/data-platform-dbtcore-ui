@@ -60,7 +60,12 @@ try {
   const email = process.env.DBTUI_UI_EMAIL;
   const password = process.env.DBTUI_UI_PASSWORD;
   if (email && password) {
-    pages.push({ name: "users", path: "/users", ready: "table" }, { name: "audit", path: "/audit", ready: "table" });
+    pages.push(
+      { name: "users", path: "/users", ready: "table" },
+      { name: "audit", path: "/audit", ready: "table" },
+      // The Studio needs a person: a model of the signed-in user's branch, previewed.
+      { name: "studio", path: "/studio", ready: ".studio, .studio-open", studio: true },
+    );
   }
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined });
   for (const scheme of ["light", "dark"]) {
@@ -83,6 +88,7 @@ try {
     for (const p of pages) {
       await page.goto(url + p.path, { waitUntil: "networkidle" });
       await page.locator(p.ready).first().waitFor({ timeout: 15000 });
+      if (p.studio) await showStudio(page, shown);
       if (p.lineage) {
         const failing = page.locator(".dag__node", { hasText: "failing" });
         await ((await failing.count()) ? failing : page.locator(".dag__node")).first().click();
@@ -98,4 +104,25 @@ try {
   await browser.close();
 } finally {
   server.kill();
+}
+
+/** Open the signed-in user's Studio branch (created once, from the shown run's branch) and preview a model. */
+async function showStudio(page, run) {
+  if (await page.locator(".studio-open").isVisible()) {
+    await page.getByLabel("Branch name").fill(process.env.DBTUI_STUDIO_BRANCH ?? "dev/screenshots");
+    await page.getByLabel("Start from", { exact: true }).selectOption(run.git_branch);
+    const option = page.getByLabel("Connection from environment").locator("option", { hasText: run.environment_name });
+    await page.getByLabel("Connection from environment").selectOption(await option.first().getAttribute("value"));
+    await page.getByRole("button", { name: "Create branch" }).click();
+  }
+  await page.getByRole("tree", { name: "Files" }).waitFor({ timeout: 60000 });
+  // The first SQL model under models/ (folders open on the way).
+  for (let i = 0; i < 4 && !(await page.locator(".tree__row", { hasText: /\.sql$/ }).count()); i++)
+    await page.locator('[role="treeitem"][aria-expanded="false"] > .tree__row').first().click();
+  await page
+    .locator(".tree__row", { hasText: /\.sql$/ })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Preview" }).click();
+  await page.locator(".studio-output__table, .studio-output__errors").first().waitFor({ timeout: 120000 });
 }

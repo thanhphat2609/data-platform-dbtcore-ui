@@ -7,8 +7,11 @@ flowchart LR
   gh([GitHub]) -->|"webhooks: pull_request, push<br/>signed with the webhook secret"| caddy
   caddy --> web["web<br/>React + Vite"]
   caddy --> api["api<br/>FastAPI"]
+  api --> studio["Studio<br/>a git working copy per person,<br/>files, commit + push, pull requests"]
+  studio -->|"clone, push<br/>(credentials by env)"| repo
+  studio -->|"compile, preview<br/>own dev schema"| runner
   api --> authz["Sign-in and roles<br/>session cookies, API tokens,<br/>one role table, audit log"]
-  api --> db[("App database<br/>connections and repo credentials (encrypted),<br/>projects, environments, jobs + task DAGs,<br/>runs + task state, users, session and token hashes,<br/>audit log<br/>SQLite: dev · PostgreSQL: prod")]
+  api --> db[("App database<br/>connections and repo credentials (encrypted),<br/>projects, environments, jobs + task DAGs,<br/>runs + task state, users, session and token hashes,<br/>audit log, Studio branches<br/>SQLite: dev · PostgreSQL: prod")]
   api --> hooks["GitHub webhooks<br/>PR and merge triggers<br/>forks skipped"]
   hooks -->|"PR / merge runs"| mgr
   sched["Scheduler<br/>cron per job, atomic claim"] -->|"due jobs"| mgr
@@ -43,6 +46,9 @@ erDiagram
   USER ||--o{ USER_SESSION : "signed in"
   USER ||--o{ API_TOKEN : owns
   PROJECT |o--o{ API_TOKEN : "limits"
+  USER ||--o{ STUDIO_WORKSPACE : "works in"
+  PROJECT ||--o{ STUDIO_WORKSPACE : "cloned in"
+  ENVIRONMENT |o--o{ STUDIO_WORKSPACE : "connection for"
   CONNECTION {
     string name
     string adapter
@@ -85,6 +91,11 @@ erDiagram
   USER_SESSION {
     string token_hash
     datetime expires_at
+  }
+  STUDIO_WORKSPACE {
+    string branch
+    string base_branch
+    string dev_schema
   }
   AUDIT_EVENT {
     datetime at
@@ -144,16 +155,17 @@ All timestamps are stored and returned in UTC with an offset (`UTCDateTime`), on
 
 | Part | Tech | Responsibility |
 |---|---|---|
-| `apps/web` | React, TypeScript, Vite | UI: runs, jobs, lineage, repositories, settings |
+| `apps/web` | React, TypeScript, Vite, CodeMirror | UI: runs, jobs, lineage, Studio, repositories, settings |
 | `apps/api` | FastAPI | REST API, auth (API tokens), connections, projects and environments, run records, log streaming |
 | RunManager | asyncio, in the API process | Queue with a concurrency limit, one run per job at a time, clone, `profiles.yml`, log files |
 | Task DAG executor | asyncio (`dag_executor`, `orchestrator`) | Tasks in dependency order and in parallel, retries, `upstream_failed`, timeout, cancel, artifacts |
 | Job dependencies | RunManager listener | Starts jobs whose upstream jobs have all succeeded; claimed atomically across processes |
 | Sign-in and roles | `app/auth.py`, `app/users` | Sessions and API tokens, one role table per route, project-scoped tokens, audit log. See [ADR 0010](../adr/0010-users-roles-and-audit.md) |
+| Studio | `app/studio`, `api/studio*.py` | A git working copy per person and project: files, diff, commit and push, pull, pull requests; compile and preview through the Runner in the person's schema. See [ADR 0011](../adr/0011-studio-working-copies.md) |
 | Lineage and results | `app/artifacts` | Parses kept `manifest.json` and `run_results.json` (cached); lineage, node details, run results |
 | Scheduler | asyncio, in the API process | Starts due jobs from their cron schedules. See [ADR 0006](../adr/0006-in-process-scheduler.md) |
 | GitHub | webhook route, `GitHubApp` client, `CheckReporter` | Pull request and merge triggers, check runs, App installation tokens. See [ADR 0007](../adr/0007-github-integration.md) |
-| Runner | `Runner` protocol, `DockerRunner` | Executes a dbt command in an isolated container |
+| Runner | `Runner` protocol, `DockerRunner` | Executes a dbt command in an isolated container (runs, and Studio compile and preview) |
 | App database | SQLite (non-prod), PostgreSQL 16 (prod) | App state (not your warehouse). See [ADR 0004](../adr/0004-sqlite-non-prod-postgres-prod.md) |
 | Caddy | Caddy 2 | TLS and routing in prod |
 

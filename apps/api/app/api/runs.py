@@ -7,21 +7,23 @@ from fastapi.responses import PlainTextResponse, StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..auth import current
 from ..db.models import Environment, Job, Project, Run
 from ..jobs.dag import MAX_PARALLEL, check_tasks
 from ..runner.base import RunStatus
 from ..runs.create import adhoc_tasks, new_job_run, new_run
 from ..runs.manager import RunManager
 from ..runs.tasks_store import load_tasks, tasks_of_runs
+from ..users.principal import Principal
 from .deps import get_manager, get_session, new_id, not_found, unprocessable
 from .run_schemas import RunIn, RunOut, run_out, run_query
 
 router = APIRouter(prefix="/api/v1", tags=["runs"])
 
 
-def _load(s: Session, run_id: str) -> RunOut:
+def _load(s: Session, run_id: str, who: Principal) -> RunOut:
     row = s.execute(run_query().where(Run.id == run_id)).first()
-    if row is None:
+    if row is None or not who.sees(row[2].id):
         raise not_found("Run")
     return run_out(*row, load_tasks(s, run_id))
 
@@ -43,6 +45,7 @@ async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depen
         except ValueError as exc:
             raise unprocessable(exc) from None
     sessions = request.app.state.sessions
+    who = current(request)
 
     def create() -> RunOut:
         with sessions() as s:
@@ -56,11 +59,11 @@ async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depen
                         .where(Project.name == body.project, Job.name == body.job)
                     )
                 )
-                if job is None:
+                if job is None or not who.sees(job.project_id):
                     raise not_found("Job")
-                run = new_job_run(s, new_id(), job, body.trigger)
+                run = new_job_run(s, new_id(), job, body.trigger, created_by=who.name)
                 s.commit()
-                return _load(s, run.id)
+                return _load(s, run.id, who)
             if body.environment_id:
                 env = s.get(Environment, body.environment_id)
             else:
@@ -69,11 +72,11 @@ async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depen
                     .join(Project, Environment.project_id == Project.id)
                     .where(Project.name == body.project, Environment.name == body.environment)
                 )
-            if env is None:
+            if env is None or not who.sees(env.project_id):
                 raise not_found("Environment")
-            run = new_run(s, new_id(), env, tasks, body.trigger, max_parallel=body.max_parallel)
+            run = new_run(s, new_id(), env, tasks, body.trigger, max_parallel=body.max_parallel, created_by=who.name)
             s.commit()
-            return _load(s, run.id)
+            return _load(s, run.id, who)
 
     run = await asyncio.to_thread(create)
     manager.submit(run.id)
@@ -89,8 +92,11 @@ def list_runs(
     pull_request: int | None = None,
     limit: int = 50,
     s: Session = Depends(get_session),
+    who: Principal = Depends(current),
 ) -> list[RunOut]:
     q = run_query().order_by(Run.created_at.desc()).limit(max(1, min(limit, 200)))
+    if who.project_id:
+        q = q.where(Project.id == who.project_id)
     if pull_request is not None:
         q = q.where(Run.pull_request == pull_request)
     if job_id:
@@ -107,17 +113,18 @@ def list_runs(
 
 
 @router.get("/runs/{run_id}", response_model=RunOut)
-def get_run(run_id: str, s: Session = Depends(get_session)) -> RunOut:
-    return _load(s, run_id)
+def get_run(run_id: str, s: Session = Depends(get_session), who: Principal = Depends(current)) -> RunOut:
+    return _load(s, run_id, who)
 
 
 @router.post("/runs/{run_id}/cancel", response_model=RunOut, status_code=202)
 async def cancel_run(run_id: str, request: Request, manager: RunManager = Depends(get_manager)) -> RunOut:
     sessions = request.app.state.sessions
+    who = current(request)
 
     def load() -> RunOut:
         with sessions() as s:
-            return _load(s, run_id)
+            return _load(s, run_id, who)
 
     run = await asyncio.to_thread(load)
     if run.status.finished:
@@ -140,10 +147,11 @@ async def run_logs(  # noqa: ANN201
     of several tasks, each line of a task starts with `[<task>] `)."""
     prefix = f"[{task}] " if task else ""
     sessions = request.app.state.sessions
+    who = current(request)
 
     def load() -> RunOut:
         with sessions() as s:
-            return _load(s, run_id)
+            return _load(s, run_id, who)
 
     await asyncio.to_thread(load)  # 404 for unknown runs; the log path then uses a known id
     if not follow:

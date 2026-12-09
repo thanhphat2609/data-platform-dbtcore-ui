@@ -16,12 +16,14 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..auth import current
 from ..db.models import Environment, Job, Project, Run
 from ..jobs.dag import MAX_PARALLEL, check_tasks, steps_of, tasks_from_steps
 from ..jobs.dependencies import forget_job, set_upstreams, upstreams_of
 from ..jobs.schedule import check_cron, check_timezone, next_fire
 from ..runner.base import RunStatus
 from ..runs.create import check_steps
+from ..users.principal import Principal
 from ..validation import check_project_name
 from .deps import get_session, new_id, not_found, unprocessable
 
@@ -164,8 +166,12 @@ def _commit(s: Session) -> None:
 
 
 @router.get("/jobs", response_model=list[JobOut])
-def list_jobs(project_id: str | None = None, s: Session = Depends(get_session)) -> list[JobOut]:
+def list_jobs(
+    project_id: str | None = None, s: Session = Depends(get_session), who: Principal = Depends(current)
+) -> list[JobOut]:
     q = select(Job).order_by(Job.name)
+    if who.project_id:
+        q = q.where(Job.project_id == who.project_id)
     if project_id:
         q = q.where(Job.project_id == project_id)
     return [_out(s, j) for j in s.scalars(q)]
@@ -209,9 +215,9 @@ def create_job(body: JobIn, s: Session = Depends(get_session)) -> JobOut:
 
 
 @router.get("/jobs/{job_id}", response_model=JobOut)
-def get_job(job_id: str, s: Session = Depends(get_session)) -> JobOut:
+def get_job(job_id: str, s: Session = Depends(get_session), who: Principal = Depends(current)) -> JobOut:
     job = s.get(Job, job_id)
-    if job is None:
+    if job is None or not who.sees(job.project_id):
         raise not_found("Job")
     return _out(s, job)
 

@@ -12,7 +12,8 @@ def _csv(value: str) -> list[str]:
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="DBTUI_", env_file=".env", extra="ignore")
 
-    # Comma-separated API tokens. Empty = every authenticated request is rejected.
+    # Comma-separated bootstrap API tokens, with admin rights and no user: for creating the first
+    # admin and for automation configured by environment. Empty = only users and UI-made tokens.
     api_tokens: str = ""
 
     # Where run logs, artifacts and (by default) the SQLite file and checkouts live.
@@ -57,12 +58,24 @@ class Settings(BaseSettings):
     github_api_url: str = "https://api.github.com"
     # Public address of this UI, for links from GitHub checks, e.g. https://dbt.example.com
     public_url: str = ""
+    # Sign-in: how long a browser stays signed in, and whether the session cookie is HTTPS-only
+    # ("auto": when public_url starts with https://).
+    session_hours: int = 168
+    cookie_secure: str = "auto"
     # Allow projects whose git URL is a local path. Development only.
     allow_local_repos: bool = False
 
     @property
     def token_set(self) -> set[str]:
         return set(_csv(self.api_tokens))
+
+    @property
+    def secure_cookies(self) -> bool:
+        if self.cookie_secure.lower() in ("true", "1", "yes"):
+            return True
+        if self.cookie_secure.lower() in ("false", "0", "no"):
+            return False
+        return self.public_url.startswith("https://")
 
     @property
     def data_path(self) -> Path:

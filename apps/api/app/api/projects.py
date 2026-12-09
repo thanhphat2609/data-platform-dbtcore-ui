@@ -12,12 +12,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from ..auth import current
 from ..config import Settings
 from ..connections.secrets import SecretBox, SecretsUnavailable
 from ..db.models import Connection, Environment, Project
 from ..git.access import AccessError, resolve_access
 from ..git.project_access import github_repo, set_access
 from ..runs.checkout import CheckoutError, Git
+from ..users.principal import Principal
 from ..validation import check_git_url, check_project_name, check_subdir
 from .deps import get_session, get_settings, new_id, not_found, unprocessable
 from .environments import EnvironmentOut, env_out
@@ -89,8 +91,11 @@ def _project_out(s: Session, p: Project) -> ProjectOut:
 
 
 @router.get("/projects", response_model=list[ProjectOut])
-def list_projects(s: Session = Depends(get_session)) -> list[ProjectOut]:
-    return [_project_out(s, p) for p in s.scalars(select(Project).order_by(Project.name))]
+def list_projects(s: Session = Depends(get_session), who: Principal = Depends(current)) -> list[ProjectOut]:
+    q = select(Project).order_by(Project.name)
+    if who.project_id:
+        q = q.where(Project.id == who.project_id)
+    return [_project_out(s, p) for p in s.scalars(q)]
 
 
 @router.post("/projects", response_model=ProjectOut, status_code=201)
@@ -121,9 +126,9 @@ def create_project(
 
 
 @router.get("/projects/{project_id}", response_model=ProjectOut)
-def get_project(project_id: str, s: Session = Depends(get_session)) -> ProjectOut:
+def get_project(project_id: str, s: Session = Depends(get_session), who: Principal = Depends(current)) -> ProjectOut:
     p = s.get(Project, project_id)
-    if p is None:
+    if p is None or not who.sees(p.id):
         raise not_found("Project")
     return _project_out(s, p)
 

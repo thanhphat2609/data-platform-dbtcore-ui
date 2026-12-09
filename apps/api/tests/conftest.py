@@ -97,7 +97,19 @@ def make_repo(root: Path, subdir: str = "analytics", profile: str = "shop", pack
     return repo
 
 
-TABLES = ("run_tasks", "runs", "job_dependencies", "jobs", "environments", "projects", "connections", "api_tokens")
+TABLES = (
+    "audit_events",
+    "user_sessions",
+    "run_tasks",
+    "runs",
+    "job_dependencies",
+    "jobs",
+    "environments",
+    "api_tokens",
+    "projects",
+    "connections",
+    "users",
+)
 
 
 def reset_database(settings: Settings) -> None:

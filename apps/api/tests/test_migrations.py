@@ -87,3 +87,31 @@ def test_0004_turns_job_steps_into_a_task_chain(tmp_path):
     finally:
         downgrade(url, "base")
         engine.dispose()
+
+
+def test_0005_keeps_existing_tokens_working_as_admin(tmp_path):
+    url = os.environ.get("DBTUI_TEST_MIGRATIONS_DATABASE_URL") or f"sqlite:///{tmp_path / 'm.db'}"
+    if url.startswith("postgresql://"):
+        url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+    migrate(url, "0004")
+    engine = create_engine(url)
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO api_tokens (id, name, token_hash, prefix, created_at) "
+                "VALUES ('t1','airflow','abc','dbtui_x', CURRENT_TIMESTAMP)"
+            )
+        )
+    try:
+        migrate(url)
+        with engine.connect() as c:
+            row = c.execute(text("SELECT role, user_id, project_id FROM api_tokens WHERE id = 't1'")).one()
+        assert (row.role, row.user_id, row.project_id) == ("admin", None, None)
+        assert {"users", "user_sessions", "audit_events"} <= set(inspect(engine).get_table_names())
+        downgrade(url, "0004")
+        assert "users" not in set(inspect(engine).get_table_names())
+        with engine.connect() as c:
+            assert c.execute(text("SELECT count(*) FROM api_tokens")).scalar() == 1
+    finally:
+        downgrade(url, "base")
+        engine.dispose()

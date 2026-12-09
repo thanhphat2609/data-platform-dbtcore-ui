@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 
-from .api import connections, environments, github, jobs, lineage, projects, runs, tokens
+from .api import audit, auth_routes, connections, environments, github, jobs, lineage, projects, runs, tokens, users
+from .api.auth_routes import Throttle
 from .api.deps import new_id
-from .auth import require_token
+from .auth import require_auth
 from .config import Settings
 from .config import settings as default_settings
 from .db.session import make_engine, migrate, session_factory
@@ -16,6 +17,7 @@ from .jobs.scheduler import Scheduler
 from .runner.base import Runner
 from .runner.docker import DockerOptions, DockerRunner
 from .runs.manager import RunManager
+from .users.audit import audit_middleware
 
 
 def _configure_logging() -> None:
@@ -46,6 +48,7 @@ def create_app(
         engine = make_engine(st.sqlalchemy_url)
         app.state.settings = st
         app.state.sessions = session_factory(engine)
+        app.state.login_throttle = Throttle()
         # One runner per process: it tracks the runs it started.
         run_with = runner or DockerRunner(DockerOptions(cpus=st.run_cpus, memory=st.run_memory, network=st.run_network))
         app.state.github = github_app or GitHubApp(st)
@@ -65,14 +68,17 @@ def create_app(
             await app.state.manager.shutdown()
             engine.dispose()
 
-    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.4.0", lifespan=lifespan)
+    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.5.0", lifespan=lifespan)
+    app.middleware("http")(audit_middleware)
 
     @app.get("/api/v1/health", tags=["health"])
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    for module in (connections, projects, environments, jobs, runs, lineage, tokens):
-        app.include_router(module.router, dependencies=[Depends(require_token)])
+    for module in (connections, projects, environments, jobs, runs, lineage, tokens, users, audit):
+        app.include_router(module.router, dependencies=[Depends(require_auth)])
+    # Sign-in routes: status, setup and login are open; the others check the caller themselves.
+    app.include_router(auth_routes.router)
     # Its status route takes a token; its webhook is verified by GitHub's signature instead.
     app.include_router(github.router)
     return app

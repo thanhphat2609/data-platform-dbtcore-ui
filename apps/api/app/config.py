@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     run_timeout_seconds: int = 3600
     # Max runs executing at once; further runs wait in the queue.
     max_concurrent_runs: int = 2
+    # Studio compile and preview: how long one dbt command may take.
+    studio_timeout_seconds: int = 300
     # Scheduler: polls for due jobs. Disable on extra API replicas if you ever run more than one
     # (claims are atomic, so leaving it on is safe, just redundant).
     scheduler_enabled: bool = True

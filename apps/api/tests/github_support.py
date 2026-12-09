@@ -23,6 +23,7 @@ class FakeGitHub:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict | None, str]] = []
         self.next_check = 100
+        self.pulls: list[dict] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else None
@@ -37,6 +38,13 @@ class FakeGitHub:
         if path.endswith("/check-runs") and request.method == "POST":
             self.next_check += 1
             return httpx.Response(201, json={"id": self.next_check})
+        if path.endswith("/pulls") and request.method == "GET":
+            head = request.url.params.get("head", "")
+            return httpx.Response(200, json=[p for p in self.pulls if f"acme:{p['head']}" == head])
+        if path.endswith("/pulls") and request.method == "POST":
+            number = 7 + len(self.pulls)
+            self.pulls.append({**body, "html_url": f"https://github.com/acme/shop/pull/{number}"})
+            return httpx.Response(201, json={"number": number, "html_url": self.pulls[-1]["html_url"]})
         if "/check-runs/" in path and request.method == "PATCH":
             return httpx.Response(200, json={})
         return httpx.Response(404, json={"message": "Not Found"})

@@ -1,6 +1,7 @@
 """The role each route needs, in one table, so the rules can be read (and tested) in one place.
 
-Reading needs `viewer`. Writing needs `admin`, except the writes listed below. Project-limited API
+Reading needs `viewer`. Writing needs `admin`, except the writes listed below. The Studio (each
+person's working copy of a project) needs `developer`, for reading too. Project-limited API
 tokens may only use the routes in PROJECT_ROUTES, and those routes check the project of what they touch.
 """
 
@@ -22,6 +23,7 @@ DEVELOPER_WRITES = {
     ("PATCH", f"{API}/jobs/{{job_id}}"),
     ("DELETE", f"{API}/jobs/{{job_id}}"),
 }
+STUDIO = f"{API}/studio/"
 ADMIN_READS = {("GET", f"{API}/users"), ("GET", f"{API}/audit")}
 PROJECT_ROUTES = {
     ("GET", f"{API}/auth/me"),
@@ -42,6 +44,8 @@ PROJECT_ROUTES = {
 
 def required_role(method: str, path: str) -> str:
     key = (method, path)
+    if path.startswith(STUDIO):
+        return "developer"
     if method in ("GET", "HEAD"):
         return "admin" if key in ADMIN_READS else "viewer"
     if key in VIEWER_WRITES:

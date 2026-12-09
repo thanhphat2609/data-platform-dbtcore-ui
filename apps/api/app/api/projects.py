@@ -203,7 +203,7 @@ def _short(text: str) -> str:
 
 
 @router.delete("/projects/{project_id}", status_code=204)
-def delete_project(project_id: str, s: Session = Depends(get_session)) -> Response:
+def delete_project(project_id: str, request: Request, s: Session = Depends(get_session)) -> Response:
     p = s.get(Project, project_id)
     if p is None:
         raise not_found("Project")
@@ -211,4 +211,5 @@ def delete_project(project_id: str, s: Session = Depends(get_session)) -> Respon
         raise HTTPException(409, "Delete the project's environments first")
     s.delete(p)
     s.commit()
+    request.app.state.studio.forget_project(project_id)  # everyone's Studio working copies of it
     return Response(status_code=204)

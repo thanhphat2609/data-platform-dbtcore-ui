@@ -16,7 +16,7 @@ class CheckoutError(Exception):
     pass
 
 
-async def _git(*args: str, env: dict[str, str], cwd: Path | None = None) -> str:
+async def run_git(*args: str, env: dict[str, str], cwd: Path | None = None) -> str:
     proc = await asyncio.create_subprocess_exec(
         "git",
         *args,
@@ -54,25 +54,25 @@ class Git:
         dest.parent.mkdir(parents=True, exist_ok=True)
         if sha is None:
             # "--" ends options, so a URL can never be read as a git flag.
-            await _git("clone", "--depth", "1", "--branch", branch, "--", self.url, str(dest), env=self._env)
-            return await _git("rev-parse", "HEAD", cwd=dest, env=self._env)
+            await run_git("clone", "--depth", "1", "--branch", branch, "--", self.url, str(dest), env=self._env)
+            return await run_git("rev-parse", "HEAD", cwd=dest, env=self._env)
         if not SHA.match(sha):
             raise CheckoutError("Invalid commit SHA")
         dest.mkdir(parents=True, exist_ok=True)
-        await _git("init", "--quiet", cwd=dest, env=self._env)
+        await run_git("init", "--quiet", cwd=dest, env=self._env)
         try:
-            await _git("fetch", "--depth", "1", "--quiet", "--", self.url, sha, cwd=dest, env=self._env)
+            await run_git("fetch", "--depth", "1", "--quiet", "--", self.url, sha, cwd=dest, env=self._env)
         except CheckoutError:
             # Servers that refuse fetching a bare SHA: fetch the ref that points at it.
             ref = f"refs/pull/{pull_request}/head" if pull_request else f"refs/heads/{branch}"
-            await _git("fetch", "--depth", "50", "--quiet", "--", self.url, ref, cwd=dest, env=self._env)
-            await _git("cat-file", "-e", f"{sha}^{{commit}}", cwd=dest, env=self._env)
-        await _git("checkout", "--quiet", "--detach", sha, cwd=dest, env=self._env)
-        return await _git("rev-parse", "HEAD", cwd=dest, env=self._env)
+            await run_git("fetch", "--depth", "50", "--quiet", "--", self.url, ref, cwd=dest, env=self._env)
+            await run_git("cat-file", "-e", f"{sha}^{{commit}}", cwd=dest, env=self._env)
+        await run_git("checkout", "--quiet", "--detach", sha, cwd=dest, env=self._env)
+        return await run_git("rev-parse", "HEAD", cwd=dest, env=self._env)
 
     async def branches(self) -> tuple[str | None, list[str]]:
         """(default branch, branch names) from ``git ls-remote``."""
-        out = await _git("ls-remote", "--symref", "--", self.url, "HEAD", "refs/heads/*", env=self._env)
+        out = await run_git("ls-remote", "--symref", "--", self.url, "HEAD", "refs/heads/*", env=self._env)
         default, names = None, []
         for line in out.splitlines():
             if line.startswith("ref: ") and line.endswith("\tHEAD"):

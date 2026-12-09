@@ -1,5 +1,5 @@
-/* KPIs, tables, cards and the run log. /* Colors, fonts and spacing come only from tokens.css. */
-*/
+/* KPIs, tables, cards and the run log.
+   Colors, fonts and spacing come only from tokens.css. */
 /* KPIs */
 .kpis {
   display: grid;

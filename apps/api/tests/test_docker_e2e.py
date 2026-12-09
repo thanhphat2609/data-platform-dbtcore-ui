@@ -27,7 +27,16 @@ pytestmark = [
 ]
 
 
-def test_dbt_build_in_docker(settings, tmp_path):
+DAG = [
+    {"key": "seeds", "command": ["seed"]},
+    {"key": "staging", "command": ["run", "-s", "staging"], "depends_on": ["seeds"]},
+    {"key": "marts", "command": ["run", "-s", "marts"], "depends_on": ["staging"]},
+    {"key": "staging-tests", "command": ["test", "-s", "staging"], "depends_on": ["staging"]},
+]
+
+
+@pytest.mark.parametrize("dag", [False, True], ids=["build", "task-dag"])
+def test_dbt_build_in_docker(settings, tmp_path, dag):
     repo = tmp_path / "repo"
     shutil.copytree(EXAMPLE, repo / "jaffle-mini")
     env = {
@@ -67,12 +76,20 @@ def test_dbt_build_in_docker(settings, tmp_path):
             headers=AUTH,
             json={"name": "ci", "git_branch": "main", "connection_id": conn["id"], "target_schema": "dbtui_e2e"},
         )
-        run_id = c.post(
-            "/api/v1/runs", headers=AUTH, json={"project": "jaffle", "environment": "ci", "command": ["build"]}
-        ).json()["id"]
+        body = {"project": "jaffle", "environment": "ci", "command": ["build"]}
+        if dag:
+            # Seeds, then staging, then the mart and the staging tests side by side.
+            body = {"project": "jaffle", "environment": "ci", "tasks": DAG, "max_parallel": 2}
+        run_id = c.post("/api/v1/runs", headers=AUTH, json=body).json()["id"]
         run = wait_finished(c, run_id, timeout=600)
         logs = c.get(f"/api/v1/runs/{run_id}/logs?follow=false", headers=AUTH).text
         assert run["status"] == "success", logs
-        assert "PASS=12" in logs and "ERROR=0" in logs
         assert "warehouse-dev" not in logs
         assert (st.artifacts_path / run_id / "run_results.json").is_file()
+        if not dag:
+            assert "PASS=12" in logs and "ERROR=0" in logs
+            return
+        assert [t["status"] for t in run["tasks"]] == ["success"] * 4
+        assert "[marts] " in logs and "[staging-tests] " in logs
+        for task in DAG:
+            assert (st.artifacts_path / run_id / task["key"] / "run_results.json").is_file()

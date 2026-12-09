@@ -10,6 +10,9 @@ const COLORS: Record<string, string> = {
 };
 const SGR = /\u001b\[([0-9;]*)m/g;
 
+// Lines from dbtui itself, also inside a task of a run with several: "[marts] [dbtui] ..."
+const PLATFORM = /^(\[[a-z0-9_-]+\] )?\[dbtui\]/;
+
 export function AnsiLine({ text }: { text: string }) {
   const parts: { text: string; cls: string }[] = [];
   let cls = "";
@@ -23,7 +26,7 @@ export function AnsiLine({ text }: { text: string }) {
   }
   if (last < text.length) parts.push({ text: text.slice(last), cls });
   return (
-    <div className={text.startsWith("[dbtui]") ? "log-line log-line--platform" : "log-line"}>
+    <div className={PLATFORM.test(text) ? "log-line log-line--platform" : "log-line"}>
       {parts.map((p, i) =>
         p.cls ? (
           <span key={i} className={p.cls}>

@@ -1,7 +1,29 @@
 // Typed client for the API. The token lives in localStorage (set on the Settings page).
 export type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled";
 
-export type Trigger = "api" | "ui" | "schedule" | "pull_request" | "merge";
+export type Trigger = "api" | "ui" | "schedule" | "pull_request" | "merge" | "dependency";
+export type TaskStatus = "pending" | "running" | "success" | "failed" | "upstream_failed" | "cancelled";
+
+/** One dbt command of a job, with the tasks it waits for (a DAG, like Airflow tasks). */
+export interface TaskSpec {
+  key: string;
+  command: string[];
+  depends_on: string[];
+  retries: number;
+  retry_delay_seconds: number;
+}
+export interface RunTask {
+  key: string;
+  command: string[];
+  depends_on: string[];
+  status: TaskStatus;
+  attempts: number;
+  retries: number;
+  exit_code: number | null;
+  error: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+}
 export type GitAuth = "none" | "deploy_key" | "token" | "github_app";
 
 export interface Run {
@@ -15,7 +37,10 @@ export interface Run {
   job_name: string | null;
   command: string[];
   steps: string[][];
+  tasks: RunTask[];
+  max_parallel: number;
   trigger: Trigger;
+  triggered_by_run_id: string | null;
   git_branch: string;
   git_sha: string | null;
   exit_code: number | null;
@@ -115,6 +140,9 @@ export interface Job {
   environment_id: string;
   environment_name: string;
   steps: string[][];
+  tasks: TaskSpec[];
+  max_parallel: number;
+  run_after: string[]; // ids of jobs that must succeed first
   schedule_cron: string | null;
   schedule_timezone: string;
   schedule_enabled: boolean;
@@ -135,7 +163,9 @@ export interface Job {
 export interface JobInput {
   name: string;
   environment_id: string;
-  steps: string[][];
+  tasks: TaskSpec[];
+  max_parallel: number;
+  run_after: string[];
   schedule_cron: string | null;
   schedule_timezone: string;
   schedule_enabled: boolean;

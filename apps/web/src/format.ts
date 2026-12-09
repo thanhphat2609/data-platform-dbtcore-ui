@@ -67,6 +67,7 @@ export const TRIGGER_LABEL: Record<string, string> = {
   schedule: "Schedule",
   pull_request: "Pull request",
   merge: "Merge",
+  dependency: "Upstream job",
 };
 
 export const GIT_AUTH_LABEL: Record<string, string> = {

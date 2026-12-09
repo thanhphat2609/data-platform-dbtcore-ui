@@ -1,5 +1,5 @@
-/* Status badges, project switcher, repository access, GitHub. /* Colors, fonts and spacing come only from tokens.css. */
-*/
+/* Status badges, project switcher, repository access, GitHub.
+   Colors, fonts and spacing come only from tokens.css. */
 /* Status badges */
 .badge {
   display: inline-flex;
@@ -144,4 +144,10 @@
   cursor: pointer;
   font: inherit;
   text-decoration: underline;
+}
+.badge--pending {
+  color: var(--status-queued);
+}
+.badge--upstream_failed {
+  color: var(--status-failed);
 }

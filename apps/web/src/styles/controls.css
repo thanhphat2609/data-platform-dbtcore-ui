@@ -1,5 +1,5 @@
-/* Buttons, form controls, switches, banners and empty states. /* Colors, fonts and spacing come only from tokens.css. */
-*/
+/* Buttons, form controls, switches, banners and empty states.
+   Colors, fonts and spacing come only from tokens.css. */
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -233,4 +233,15 @@ textarea {
   padding: 32px;
   text-align: center;
   color: var(--color-muted-foreground);
+}
+/* A group of fields: laid out like one field, without the browser's frame */
+fieldset.field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+fieldset.field > legend {
+  padding: 0;
+  margin-bottom: 4px;
 }

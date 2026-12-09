@@ -11,6 +11,7 @@ follows, so a reader can reconnect at any time and replay from the start.
 from __future__ import annotations
 
 import asyncio
+import collections
 import contextlib
 import logging
 import shutil
@@ -56,7 +57,9 @@ class RunManager:
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._cancel: dict[str, asyncio.Event] = {}
         self._executing: dict[str, RunTasks] = {}
-        self._job_locks: dict[str, asyncio.Lock] = {}
+        # Runs of one job take turns in the order they were submitted (pull request runs excepted).
+        self._turns: dict[str, collections.deque[asyncio.Event]] = {}
+        self._admission = asyncio.Lock()  # runs join their job's line in submit order
         self._stopping: set[asyncio.Task[None]] = set()
         # Called with the run id when a run is queued, starts and finishes (GitHub checks,
         # jobs that run after this one).
@@ -173,10 +176,24 @@ class RunManager:
                 ).one()
             )
 
-    def _job_lock(self, run: Run) -> asyncio.Lock | None:
+    def _join_line(self, run: Run) -> asyncio.Event | None:
+        """Queue behind earlier runs of the same job; the event is set when it is this run's turn."""
         if not run.job_id or run.pull_request:
             return None
-        return self._job_locks.setdefault(run.job_id, asyncio.Lock())
+        line = self._turns.setdefault(run.job_id, collections.deque())
+        turn = asyncio.Event()
+        line.append(turn)
+        if len(line) == 1:
+            turn.set()
+        return turn
+
+    def _leave_line(self, job_id: str, turn: asyncio.Event) -> None:
+        line = self._turns[job_id]
+        line.remove(turn)
+        if line:
+            line[0].set()
+        else:
+            del self._turns[job_id]
 
     async def _execute(self, run_id: str) -> None:
         self._settings.logs_path.mkdir(parents=True, exist_ok=True)
@@ -187,12 +204,15 @@ class RunManager:
                 out.write(line + "\n")
                 out.flush()
 
+            turn: asyncio.Event | None = None
             try:
-                rows = await asyncio.to_thread(self._load, run_id)
-                lock = self._job_lock(rows[0])
-                if lock and lock.locked():
+                async with self._admission:
+                    rows = await asyncio.to_thread(self._load, run_id)
+                    job_id, turn = rows[0].job_id, self._join_line(rows[0])
+                if turn and not turn.is_set():
                     say("[dbtui] Waiting for the job's previous run to finish")
-                async with lock or contextlib.nullcontext(), self._slots:
+                    await _either(turn, self._cancel[run_id])
+                async with self._slots if not self._cancel[run_id].is_set() else contextlib.nullcontext():
                     if self._cancel[run_id].is_set():
                         await asyncio.to_thread(self._finish, run_id, RunStatus.CANCELLED)
                         say("[dbtui] Cancelled before it started")
@@ -205,6 +225,8 @@ class RunManager:
                 say(f"[dbtui] Internal error: {exc}")
                 await asyncio.to_thread(self._finish, run_id, RunStatus.FAILED, error=f"Internal error: {exc}")
             finally:
+                if turn:
+                    self._leave_line(job_id, turn)
                 self._executing.pop(run_id, None)
                 shutil.rmtree(run_dir, ignore_errors=True)
                 self._notify(run_id)  # the final status is stored by now
@@ -260,3 +282,13 @@ class RunManager:
         with self._sessions() as s:
             codes = [t.exit_code for t in load_tasks(s, run_id) if t.exit_code not in (None, 0)]
             return codes[-1] if codes else None
+
+
+async def _either(*events: asyncio.Event) -> None:
+    """Wait until one of the events is set."""
+    waits = [asyncio.ensure_future(e.wait()) for e in events]
+    try:
+        await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for w in waits:
+            w.cancel()

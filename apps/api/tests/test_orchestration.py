@@ -163,3 +163,18 @@ def test_adhoc_run_with_tasks(client, runner, tmp_path):
     assert wait_finished(client, r.json()["id"])["status"] == "success"
     r = client.post("/api/v1/runs", headers=AUTH, json={**body, "steps": [["build"]]})
     assert r.status_code == 422
+
+
+def test_cancel_a_run_waiting_for_its_turn(client, runner, tmp_path):
+    ids = setup_env(client, str(make_repo(tmp_path)))
+    job = _job(client, ids["environment"]["id"], tasks=[{"key": "build", "command": ["build"]}])
+    runner.block = True
+    first, second = _start(client, job["id"]), _start(client, job["id"])
+    deadline = time.monotonic() + 10
+    while runner.active < 1 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert client.post(f"/api/v1/runs/{second['id']}/cancel", headers=AUTH).status_code == 202
+    assert wait_finished(client, second["id"], timeout=5)["status"] == "cancelled"
+    assert client.get(f"/api/v1/runs/{first['id']}", headers=AUTH).json()["status"] == "running"
+    client.post(f"/api/v1/runs/{first['id']}/cancel", headers=AUTH)
+    assert wait_finished(client, first["id"])["status"] == "cancelled"

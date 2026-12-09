@@ -1,6 +1,7 @@
-import { Database, FolderGit2, LayoutList, Settings } from "lucide-react";
+import { CalendarClock, Database, FolderGit2, LayoutList, Settings } from "lucide-react";
 import { BrowserRouter, NavLink, Route, Routes } from "react-router-dom";
 import { ConnectionsPage } from "./pages/ConnectionsPage";
+import { JobsPage } from "./pages/JobsPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { RunDetailPage } from "./pages/RunDetailPage";
 import { RunsPage } from "./pages/RunsPage";
@@ -8,6 +9,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 
 const NAV = [
   { to: "/", label: "Runs", Icon: LayoutList, end: true },
+  { to: "/jobs", label: "Jobs", Icon: CalendarClock, end: false },
   { to: "/projects", label: "Projects", Icon: FolderGit2, end: false },
   { to: "/connections", label: "Connections", Icon: Database, end: false },
   { to: "/settings", label: "Settings", Icon: Settings, end: false },
@@ -29,6 +31,7 @@ export default function App() {
           <Routes>
             <Route path="/" element={<RunsPage />} />
             <Route path="/runs/:runId" element={<RunDetailPage />} />
+            <Route path="/jobs" element={<JobsPage />} />
             <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/connections" element={<ConnectionsPage />} />
             <Route path="/settings" element={<SettingsPage />} />

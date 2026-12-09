@@ -28,7 +28,8 @@ In the UI (port 5173):
 1. **Connections → New connection**: PostgreSQL, host `127.0.0.1`, port `5433`, user `warehouse`, password `warehouse-dev`, dbname `analytics`.
 2. **Projects → New project**: name `jaffle-mini`, git URL `/workspaces/data-platform-dbtcore-ui` (local paths are allowed in dev only), subdirectory `examples/jaffle-mini`.
 3. **Environment** on the project: name `qa`, branch `main`, the connection above, schema `jaffle_qa`.
-4. **Runs → Run job**: pick `jaffle-mini / qa`, command `build`. The log streams live; expect `PASS=12`.
+4. **Runs → New run**: pick `jaffle-mini / qa`, command `build`. The log streams live; expect `PASS=12`.
+5. **Jobs → New job**: name `nightly-qa`, environment `jaffle-mini / qa`, steps `seed` and `build` on two lines, schedule **Every day at 06:00** in your time zone. **Run now** starts it at once; the schedule starts it every day.
 
 Or the same with the API:
 
@@ -59,6 +60,22 @@ curl -s localhost:8000/api/v1/runs -H "$H" -H "Content-Type: application/json" \
 ```bash
 curl -N localhost:8000/api/v1/runs/<run id>/logs -H "$H"
 ```
+
+Save it as a job with a schedule, and start the job by name (what CI would do):
+
+```bash
+curl -s localhost:8000/api/v1/jobs -H "$H" -H "Content-Type: application/json" \
+  -d '{"name": "nightly-qa", "environment_id": "<environment id>", "steps": [["seed"], ["build"]], "schedule_cron": "0 6 * * *", "schedule_timezone": "UTC", "schedule_enabled": true}'
+```
+
+```bash
+curl -s localhost:8000/api/v1/runs -H "$H" -H "Content-Type: application/json" \
+  -d '{"project": "jaffle-mini", "job": "nightly-qa"}'
+```
+
+## API tokens
+
+`dev-token` is a bootstrap token from `DBTUI_API_TOKENS`. For anything else, create a named token in **Settings → API tokens** (or `POST /api/v1/tokens`). It is shown once; only its hash is stored, and you can revoke it there.
 
 The first run pulls the dbt image (`ghcr.io/dbt-labs/dbt-postgres`), so it takes longer. Run containers use the host network in dev (`DBTUI_RUN_NETWORK=host`) so they can reach the warehouse on `127.0.0.1`.
 

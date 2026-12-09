@@ -87,7 +87,7 @@ def test_failed_exit_code(client, runner, tmp_path):
     setup_env(client, str(make_repo(tmp_path)))
     run_id = client.post("/api/v1/runs", headers=AUTH, json={"project": "shop", "environment": "qa"}).json()["id"]
     run = wait_finished(client, run_id)
-    assert run["status"] == "failed" and run["error"] == "dbt exited with code 1"
+    assert run["status"] == "failed" and run["error"] == "dbt build exited with code 1"
 
 
 def test_cancel_running_run(client, runner, tmp_path):

@@ -10,28 +10,41 @@ from pydantic import BaseModel, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..db.models import Environment, Project, Run
+from ..db.models import Environment, Job, Project, Run
 from ..runner.base import RunStatus
 from ..runs.manager import RunManager
-from ..validation import check_dbt_command
+from ..runs.create import check_steps, new_run
 from .deps import get_manager, get_session, new_id, not_found, unprocessable
 
 router = APIRouter(prefix="/api/v1", tags=["runs"])
 
 
 class RunIn(BaseModel):
-    """Pick the environment by id, or by project and environment name (handy in CI)."""
+    """What to run, and where.
+
+    - A saved job: `job_id`, or `project` + `job` (names, handy in CI). Its steps and environment are used.
+    - Ad hoc: `environment_id`, or `project` + `environment`, with `steps` (or one `command`).
+    """
 
     environment_id: str | None = None
     project: str | None = None
     environment: str | None = None
-    command: list[str] = ["build"]
+    job_id: str | None = None
+    job: str | None = None
+    command: list[str] | None = None
+    steps: list[list[str]] | None = None
     trigger: Literal["api", "ui"] = "api"
 
     @model_validator(mode="after")
     def _one_target(self) -> "RunIn":
-        if not self.environment_id and not (self.project and self.environment):
-            raise ValueError("Give environment_id, or project and environment")
+        targets = [bool(self.environment_id), bool(self.project and self.environment),
+                   bool(self.job_id), bool(self.project and self.job)]
+        if sum(targets) != 1:
+            raise ValueError("Give one of: environment_id, project + environment, job_id, or project + job")
+        if (self.job_id or self.job) and (self.command is not None or self.steps is not None):
+            raise ValueError("A job runs its own steps: do not send command or steps with it")
+        if self.command is not None and self.steps is not None:
+            raise ValueError("Give command or steps, not both")
         return self
 
 
@@ -42,7 +55,10 @@ class RunOut(BaseModel):
     project_name: str
     environment_id: str
     environment_name: str
+    job_id: str | None
+    job_name: str | None
     command: list[str]
+    steps: list[list[str]]
     trigger: str
     git_branch: str
     git_sha: str | None
@@ -55,16 +71,18 @@ class RunOut(BaseModel):
 
 def _query():  # noqa: ANN202
     return (
-        select(Run, Environment, Project)
+        select(Run, Environment, Project, Job.name)
         .join(Environment, Run.environment_id == Environment.id)
         .join(Project, Environment.project_id == Project.id)
+        .outerjoin(Job, Run.job_id == Job.id)
     )
 
 
-def _out(run: Run, env: Environment, project: Project) -> RunOut:
+def _out(run: Run, env: Environment, project: Project, job_name: str | None) -> RunOut:
     return RunOut(
         id=run.id, status=RunStatus(run.status), project_id=project.id, project_name=project.name,
-        environment_id=env.id, environment_name=env.name, command=run.command, trigger=run.trigger,
+        environment_id=env.id, environment_name=env.name, job_id=run.job_id, job_name=job_name,
+        command=run.command, steps=run.steps or [run.command], trigger=run.trigger,
         git_branch=run.git_branch, git_sha=run.git_sha, exit_code=run.exit_code, error=run.error,
         created_at=run.created_at, started_at=run.started_at, finished_at=run.finished_at,
     )
@@ -80,15 +98,29 @@ def _load(s: Session, run_id: str) -> RunOut:
 @router.post("/runs", response_model=RunOut, status_code=202)
 async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depends(get_manager)) -> RunOut:
     # Async on purpose: the run task must be scheduled on the event loop, not a worker thread.
-    try:
-        command = check_dbt_command(body.command)
-    except ValueError as exc:
-        raise unprocessable(exc) from None
+    steps: list[list[str]] | None = None
+    if not (body.job_id or body.job):
+        try:
+            if body.steps is not None:
+                steps = check_steps(body.steps)
+            else:  # one command; `build` when none is given
+                steps = check_steps([body.command if body.command is not None else ["build"]])
+        except ValueError as exc:
+            raise unprocessable(exc) from None
     sessions = request.app.state.sessions
 
     def create() -> RunOut:
         with sessions() as s:
-            if body.environment_id:
+            job = None
+            if body.job_id or body.job:
+                job = s.get(Job, body.job_id) if body.job_id else s.scalar(
+                    select(Job).join(Project, Job.project_id == Project.id)
+                    .where(Project.name == body.project, Job.name == body.job)
+                )
+                if job is None:
+                    raise not_found("Job")
+                env = s.get(Environment, job.environment_id)
+            elif body.environment_id:
                 env = s.get(Environment, body.environment_id)
             else:
                 env = s.scalar(
@@ -97,9 +129,7 @@ async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depen
                 )
             if env is None:
                 raise not_found("Environment")
-            run = Run(id=new_id(), environment_id=env.id, command=command, status=RunStatus.QUEUED,
-                      trigger=body.trigger, git_branch=env.git_branch)
-            s.add(run)
+            run = new_run(s, new_id(), env, steps or job.steps, body.trigger, job)
             s.commit()
             return _load(s, run.id)
 
@@ -109,9 +139,11 @@ async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depen
 
 
 @router.get("/runs", response_model=list[RunOut])
-def list_runs(project_id: str | None = None, environment_id: str | None = None, status: RunStatus | None = None,
-              limit: int = 50, s: Session = Depends(get_session)) -> list[RunOut]:
+def list_runs(project_id: str | None = None, environment_id: str | None = None, job_id: str | None = None,
+              status: RunStatus | None = None, limit: int = 50, s: Session = Depends(get_session)) -> list[RunOut]:
     q = _query().order_by(Run.created_at.desc()).limit(max(1, min(limit, 200)))
+    if job_id:
+        q = q.where(Run.job_id == job_id)
     if project_id:
         q = q.where(Project.id == project_id)
     if environment_id:

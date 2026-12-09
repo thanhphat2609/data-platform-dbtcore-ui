@@ -1,6 +1,8 @@
 """RunManager: takes queued runs to completion.
 
 One manager per API process. A run goes queued -> running -> success | failed | cancelled.
+A run executes its steps (dbt commands) in order, one container each, in one checkout,
+and stops at the first step that fails.
 Its output (git checkout + dbt) is appended to one log file, which is what the log endpoint
 follows, so a reader can reconnect at any time and replay from the start.
 """
@@ -28,6 +30,7 @@ from .checkout import CheckoutError, clone
 log = logging.getLogger("dbtui.runs")
 
 ARTIFACTS = ("run_results.json", "manifest.json")
+PACKAGE_FILES = ("packages.yml", "dependencies.yml")
 
 
 def _now() -> datetime:
@@ -200,12 +203,51 @@ class RunManager:
             await asyncio.to_thread(self._set, run_id, status=RunStatus.CANCELLED, finished_at=_now())
             return
 
+        steps = [list(step) for step in (run.steps or [run.command])]
+        if any((project_dir / f).is_file() for f in PACKAGE_FILES) and steps[0][0] != "deps":
+            say("[dbtui] Project has packages: running dbt deps first")
+            steps.insert(0, ["deps"])
+
         passthrough = {n: os.environ[n] for n in self._settings.passthrough_names if n in os.environ}
-        spec = RunSpec(
-            run_id=run_id, project_dir=str(project_dir), command=list(run.command),
-            image=image, profiles_dir=str(profiles_dir), env={**passthrough, **secret_env},
+        deadline = asyncio.get_running_loop().time() + self._settings.run_timeout_seconds
+        exit_code: int | None = None
+        status, error = RunStatus.SUCCESS, None
+        for number, step in enumerate(steps, start=1):
+            if run_id in self._cancel_requested:
+                status = RunStatus.CANCELLED
+                break
+            spec = RunSpec(
+                run_id=run_id, project_dir=str(project_dir), command=step,
+                image=image, profiles_dir=str(profiles_dir), env={**passthrough, **secret_env},
+            )
+            say(f"[dbtui] Step {number}/{len(steps)}: dbt {' '.join(step)} ({image})")
+            exit_code, timed_out = await self._run_step(spec, deadline, say)
+            if timed_out:
+                status, error = RunStatus.FAILED, "Timed out"
+                break
+            if exit_code != 0:
+                if run_id in self._cancel_requested:
+                    status = RunStatus.CANCELLED
+                else:
+                    where = f" (step {number} of {len(steps)})" if len(steps) > 1 else ""
+                    status, error = RunStatus.FAILED, f"dbt {step[0]} exited with code {exit_code}{where}"
+                    if number < len(steps):
+                        say(f"[dbtui] Step {number} failed: skipping the remaining {len(steps) - number} step(s)")
+                break
+        else:
+            # A cancel that arrives after the last step finished does not undo a successful run.
+            if run_id in self._cancel_requested:
+                say("[dbtui] Cancel requested, but dbt had already finished")
+
+        self._save_artifacts(run_id, project_dir)
+        say(f"[dbtui] Finished: {status}")
+        await asyncio.to_thread(
+            self._set, run_id, status=status, exit_code=exit_code, error=error, finished_at=_now()
         )
-        say(f"[dbtui] {image}: dbt {' '.join(run.command)}")
+
+    async def _run_step(self, spec: RunSpec, deadline: float, say) -> tuple[int, bool]:  # noqa: ANN001
+        """Run one dbt command in its own container. Returns (exit code, timed out)."""
+        run_id = spec.run_id
         await self._runner.start(spec)
         if run_id in self._cancel_requested:  # cancel arrived while the container was starting
             self._stop_container(run_id)
@@ -217,30 +259,15 @@ class RunManager:
         # Output is drained in its own task until the process ends, even after a timeout:
         # an unread pipe could otherwise block the docker CLI and the run would never finish.
         pump_task = asyncio.create_task(pump())
-        done, _ = await asyncio.wait({pump_task}, timeout=self._settings.run_timeout_seconds)
+        remaining = max(0.0, deadline - asyncio.get_running_loop().time())
+        done, _ = await asyncio.wait({pump_task}, timeout=remaining)
         timed_out = not done
         if timed_out:
             say(f"[dbtui] Timed out after {self._settings.run_timeout_seconds}s, stopping")
             await self._runner.cancel(run_id)
             await pump_task
         result = await self._runner.wait(run_id)
-
-        self._save_artifacts(run_id, project_dir)
-        if timed_out:
-            status, error = RunStatus.FAILED, "Timed out"
-        elif result.exit_code == 0:
-            # A cancel that arrives after dbt finished does not undo a successful run.
-            if run_id in self._cancel_requested:
-                say("[dbtui] Cancel requested, but dbt had already finished")
-            status, error = RunStatus.SUCCESS, None
-        elif run_id in self._cancel_requested:
-            status, error = RunStatus.CANCELLED, None
-        else:
-            status, error = RunStatus.FAILED, f"dbt exited with code {result.exit_code}"
-        say(f"[dbtui] Finished: {status}")
-        await asyncio.to_thread(
-            self._set, run_id, status=status, exit_code=result.exit_code, error=error, finished_at=_now()
-        )
+        return result.exit_code, timed_out
 
     def _save_artifacts(self, run_id: str, project_dir: Path) -> None:
         """Keep dbt's run_results.json and manifest.json; the checkout itself is deleted."""

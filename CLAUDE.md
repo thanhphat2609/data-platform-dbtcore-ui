@@ -6,6 +6,8 @@ Self-hosted UI and API for dbt Core. FastAPI backend (`apps/api`), React + Vite 
 - Execution of dbt goes only through the `Runner` protocol (`apps/api/app/runner/base.py`), called only by `RunManager` (`app/runs/manager.py`). Do not call Docker from routes.
 - Connections store secrets encrypted (`DBTUI_SECRET_KEY`); the API never returns them. Runs get a generated `profiles.yml` whose secrets are `env_var()` references. See ADR 0005.
 - Endpoints that start background work (`POST /runs`) must be `async def`; do blocking DB work there with `asyncio.to_thread`.
+- Create runs through `app/runs/create.py` (API and scheduler share it). The scheduler (`app/jobs/scheduler.py`) claims due jobs with a conditional UPDATE; keep that pattern for anything that must fire once across processes (ADR 0006).
+- Timestamp columns use `UTCDateTime` so SQLite returns aware UTC like Postgres. New migrations go in `migrations/versions/`; `tests/test_migrations.py` upgrades a database holding data.
 - UI colors, spacing and fonts come from `apps/web/src/styles/tokens.css`. No hard-coded hex values in components. Status uses icon + text + color.
 - Never put secrets in argv, logs or committed files. Warehouse credentials are passed to run containers by name (`-e NAME`). Reject Jinja in user-supplied profile fields.
 - Commands: `make api`, `make web`, `make test`, `make up`, `make screenshots` (refresh `docs/images`; needs the API running with sample data).

@@ -1,52 +1,71 @@
 import { Play, X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type Project } from "../api";
+import { api, type Job, type Project } from "../api";
 import { StatusBadge } from "../components/StatusBadge";
 import { Empty, ErrorBanner, Field, PageHeader, useLoad } from "../components/ui";
-import { ago, duration, formatSeconds, isActive } from "../format";
+import { ago, duration, formatSeconds, isActive, parseSteps, stepsText } from "../format";
 
-function RunJobPanel({ projects, onClose }: { projects: Project[]; onClose: () => void }) {
+const TRIGGER_LABEL = { ui: "UI", api: "API", schedule: "Schedule" } as const;
+
+function RunJobPanel({ projects, jobs, onClose }: { projects: Project[]; jobs: Job[]; onClose: () => void }) {
   const navigate = useNavigate();
   const envs = projects.flatMap((p) => p.environments.map((e) => ({ ...e, projectName: p.name })));
-  const [envId, setEnvId] = useState(envs[0]?.id ?? "");
-  const [command, setCommand] = useState("build");
+  // "job:<id>" runs a saved job; "env:<id>" runs the commands typed below in that environment.
+  const [target, setTarget] = useState(jobs[0] ? `job:${jobs[0].id}` : envs[0] ? `env:${envs[0].id}` : "");
+  const [steps, setSteps] = useState("build");
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const job = target.startsWith("job:") ? jobs.find((j) => `job:${j.id}` === target) : undefined;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
-      const run = await api.triggerRun(envId, command.trim().split(/\s+/));
+      const run = job ? await api.runJob(job.id) : await api.triggerRun(target.slice(4), parseSteps(steps));
       navigate(`/runs/${run.id}`);
     } catch (err) { setError(err); setBusy(false); }
   }
 
   if (envs.length === 0) {
     return (
-      <section className="panel" aria-label="Run job">
+      <section className="panel" aria-label="Run">
         <p>No environments yet. <Link to="/projects">Create a project and an environment</Link> first.</p>
       </section>
     );
   }
   return (
-    <form className="panel form-grid" onSubmit={submit} aria-label="Run job">
-      <Field label="Environment">
-        <select value={envId} onChange={(e) => setEnvId(e.target.value)}>
-          {envs.map((e) => (
-            <option key={e.id} value={e.id}>{e.projectName} / {e.name} ({e.git_branch})</option>
-          ))}
+    <form className="panel form-grid" onSubmit={submit} aria-label="Run">
+      <Field label="What to run">
+        <select value={target} onChange={(e) => setTarget(e.target.value)}>
+          {jobs.length > 0 && (
+            <optgroup label="Saved jobs">
+              {jobs.map((j) => <option key={j.id} value={`job:${j.id}`}>{j.name} ({j.project_name} / {j.environment_name})</option>)}
+            </optgroup>
+          )}
+          <optgroup label="Custom commands in">
+            {envs.map((e) => <option key={e.id} value={`env:${e.id}`}>{e.projectName} / {e.name} ({e.git_branch})</option>)}
+          </optgroup>
         </select>
       </Field>
-      <Field label="dbt command" hint="Arguments after `dbt`, e.g. build --select tag:daily">
-        <input className="mono" value={command} onChange={(e) => setCommand(e.target.value)} required />
-      </Field>
-      <div className="form-actions">
+      {job ? (
+        <div className="field">
+          <span className="field__label">Steps</span>
+          <p className="mono steps-preview">{stepsText(job.steps)}</p>
+        </div>
+      ) : (
+        <div className="field form-grid__wide">
+          <label className="field__label" htmlFor="run-steps">dbt commands</label>
+          <textarea id="run-steps" className="mono" rows={2} value={steps} onChange={(e) => setSteps(e.target.value)} required
+            aria-describedby="run-steps-hint" />
+          <span className="field__hint" id="run-steps-hint">One per line, run in order, e.g. <code>build --select tag:daily</code></span>
+        </div>
+      )}
+      <div className="form-actions form-grid__wide">
         <button className="btn btn--primary" type="submit" disabled={busy}><Play size={14} aria-hidden="true" />Start run</button>
         <button className="btn btn--ghost" type="button" onClick={onClose}><X size={14} aria-hidden="true" />Close</button>
       </div>
-      <ErrorBanner error={error} />
+      <div className="form-grid__wide"><ErrorBanner error={error} /></div>
     </form>
   );
 }
@@ -55,6 +74,7 @@ export function RunsPage() {
   const [open, setOpen] = useState(false);
   const runs = useLoad(() => api.runs("?limit=100"), [], 3000, true);
   const projects = useLoad(() => api.projects(), []);
+  const jobs = useLoad(() => api.jobs(), []);
   const list = runs.data ?? [];
 
   const kpis = useMemo(() => {
@@ -76,10 +96,10 @@ export function RunsPage() {
     <>
       <PageHeader title="Runs">
         <button className="btn btn--primary" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          <Play size={14} aria-hidden="true" />Run job
+          <Play size={14} aria-hidden="true" />New run
         </button>
       </PageHeader>
-      {open && projects.data && <RunJobPanel projects={projects.data} onClose={() => setOpen(false)} />}
+      {open && projects.data && jobs.data && <RunJobPanel projects={projects.data} jobs={jobs.data} onClose={() => setOpen(false)} />}
       <ErrorBanner error={runs.error} />
       <section className="kpis" aria-label="Last 24 hours">
         <div className="kpi"><span>Runs, last 24h</span><strong>{kpis.count}</strong></div>
@@ -88,20 +108,23 @@ export function RunsPage() {
         <div className="kpi"><span>Active now</span><strong>{kpis.active}</strong></div>
       </section>
       {runs.data && list.length === 0 ? (
-        <Empty>No runs yet. Use <strong>Run job</strong> to start one, or trigger one through the API.</Empty>
+        <Empty>No runs yet. Use <strong>New run</strong> to start one, or trigger one through the API.</Empty>
       ) : (
         <table className="table">
           <thead>
-            <tr><th>Run</th><th>Project / environment</th><th>Command</th><th>Status</th><th>Trigger</th><th>Commit</th><th>Duration</th><th>Started</th></tr>
+            <tr><th>Run</th><th>Project / environment</th><th>Job / steps</th><th>Status</th><th>Trigger</th><th>Commit</th><th>Duration</th><th>Started</th></tr>
           </thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.id}>
                 <td className="mono"><Link to={`/runs/${r.id}`}>{r.id}</Link></td>
                 <td>{r.project_name} <span className="muted">/ {r.environment_name}</span></td>
-                <td className="mono">dbt {r.command.join(" ")}</td>
+                <td>
+                  {r.job_name && <span className="pill">{r.job_name}</span>}{" "}
+                  <span className="mono">{stepsText(r.steps)}</span>
+                </td>
                 <td><StatusBadge status={r.status} /></td>
-                <td>{r.trigger === "ui" ? "UI" : "API"}</td>
+                <td>{TRIGGER_LABEL[r.trigger] ?? r.trigger}</td>
                 <td className="mono nowrap" title={r.git_sha ?? undefined}>
                   {r.git_sha ? r.git_sha.slice(0, 7) : "—"} <span className="muted truncate">{r.git_branch}</span>
                 </td>

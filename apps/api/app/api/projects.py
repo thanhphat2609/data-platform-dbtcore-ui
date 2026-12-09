@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ..config import Settings
 from ..connections.adapters import check_no_jinja
-from ..db.models import Connection, Environment, Project, Run
+from ..db.models import Connection, Environment, Job, Project, Run
 from ..validation import check_git_branch, check_git_url, check_project_name, check_subdir
 from .deps import get_session, get_settings, new_id, not_found, unprocessable
 
@@ -172,6 +172,8 @@ def delete_environment(env_id: str, s: Session = Depends(get_session)) -> Respon
     env = s.get(Environment, env_id)
     if env is None:
         raise not_found("Environment")
+    if s.scalar(select(Job.id).where(Job.environment_id == env_id).limit(1)):
+        raise HTTPException(409, "Environment is used by jobs: move or delete them first")
     if s.scalar(select(Run.id).where(Run.environment_id == env_id).limit(1)):
         raise HTTPException(409, "Environment has run history and cannot be deleted")
     s.delete(env)

@@ -1,5 +1,5 @@
 import { AlertCircle } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useState, type ReactElement, type ReactNode } from "react";
 
 export function ErrorBanner({ error }: { error: unknown }) {
   if (!error) return null;
@@ -39,12 +39,18 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], interva
   return { data, error, reload };
 }
 
-export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/** A labelled form control. The label and hint are tied to the control by id, so the control's
+ * accessible name is just the label (a wrapping <label> would also include a select's value). */
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactElement }) {
+  const auto = useId();
+  const props = isValidElement<{ id?: string }>(children) ? children.props : {};
+  const id = props.id ?? auto;
+  const hintId = `${id}-hint`;
   return (
-    <label className="field">
-      <span className="field__label">{label}</span>
-      {children}
-      {hint && <span className="field__hint">{hint}</span>}
-    </label>
+    <div className="field">
+      <label className="field__label" htmlFor={id}>{label}</label>
+      {cloneElement(children as ReactElement<Record<string, unknown>>, { id, "aria-describedby": hint ? hintId : undefined })}
+      {hint && <span className="field__hint" id={hintId}>{hint}</span>}
+    </div>
   );
 }

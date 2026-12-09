@@ -8,6 +8,7 @@ import "./styles/content.css";
 import "./styles/features.css";
 import "./styles/orchestration.css";
 import "./styles/lineage.css";
+import "./styles/access.css";
 
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

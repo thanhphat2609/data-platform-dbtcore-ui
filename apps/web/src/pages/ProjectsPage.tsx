@@ -1,3 +1,4 @@
+import { Can } from "../auth";
 import { FolderGit2, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, type Connection, type Project } from "../api";
@@ -23,15 +24,17 @@ export function ProjectsPage() {
   return (
     <>
       <PageHeader title="Projects">
-        <button
-          className="btn btn--primary"
-          type="button"
-          onClick={() => setCreating((c) => !c)}
-          aria-expanded={creating}
-        >
-          <Plus size={14} aria-hidden="true" />
-          New project
-        </button>
+        <Can role="admin">
+          <button
+            className="btn btn--primary"
+            type="button"
+            onClick={() => setCreating((c) => !c)}
+            aria-expanded={creating}
+          >
+            <Plus size={14} aria-hidden="true" />
+            New project
+          </button>
+        </Can>
       </PageHeader>
       {creating && (
         <NewProjectForm
@@ -69,22 +72,26 @@ export function ProjectsPage() {
               </p>
             </div>
             <div className="toolbar__actions">
-              <button
-                className="btn btn--secondary"
-                type="button"
-                onClick={() => setAddingTo(addingTo === p.id ? null : p.id)}
-              >
-                <Plus size={14} aria-hidden="true" />
-                Environment
-              </button>
-              <button
-                className="btn btn--icon"
-                type="button"
-                aria-label={`Delete project ${p.name}`}
-                onClick={() => confirm(`Delete project ${p.name}?`) && act(api.deleteProject(p.id))}
-              >
-                <Trash2 size={14} aria-hidden="true" />
-              </button>
+              <Can role="admin">
+                <button
+                  className="btn btn--secondary"
+                  type="button"
+                  onClick={() => setAddingTo(addingTo === p.id ? null : p.id)}
+                >
+                  <Plus size={14} aria-hidden="true" />
+                  Environment
+                </button>
+              </Can>
+              <Can role="admin">
+                <button
+                  className="btn btn--icon"
+                  type="button"
+                  aria-label={`Delete project ${p.name}`}
+                  onClick={() => confirm(`Delete project ${p.name}?`) && act(api.deleteProject(p.id))}
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
+              </Can>
             </div>
           </header>
           <RepoAccess project={p} onChanged={() => void reload()} />
@@ -111,14 +118,16 @@ export function ProjectsPage() {
                     <td className="mono">{e.target_schema}</td>
                     <td className="mono">{e.threads}</td>
                     <td className="cell-actions">
-                      <button
-                        className="btn btn--icon"
-                        type="button"
-                        aria-label={`Delete environment ${e.name}`}
-                        onClick={() => confirm(`Delete environment ${e.name}?`) && act(api.deleteEnvironment(e.id))}
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
+                      <Can role="admin">
+                        <button
+                          className="btn btn--icon"
+                          type="button"
+                          aria-label={`Delete environment ${e.name}`}
+                          onClick={() => confirm(`Delete environment ${e.name}?`) && act(api.deleteEnvironment(e.id))}
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </Can>
                     </td>
                   </tr>
                 ))}

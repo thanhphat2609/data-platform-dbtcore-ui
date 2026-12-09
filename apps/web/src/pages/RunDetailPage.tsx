@@ -1,3 +1,4 @@
+import { Can } from "../auth";
 import { ArrowLeft, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -85,14 +86,16 @@ export function RunDetailPage() {
       </Link>
       <PageHeader title={`Run ${runId}`}>
         {r && isActive(r) && (
-          <button
-            className="btn btn--danger"
-            type="button"
-            onClick={() => api.cancelRun(runId).then(run.reload, run.reload)}
-          >
-            <Square size={14} aria-hidden="true" />
-            Cancel
-          </button>
+          <Can role="developer">
+            <button
+              className="btn btn--danger"
+              type="button"
+              onClick={() => api.cancelRun(runId).then(run.reload, run.reload)}
+            >
+              <Square size={14} aria-hidden="true" />
+              Cancel
+            </button>
+          </Can>
         )}
       </PageHeader>
       <ErrorBanner error={run.error ?? streamError} />
@@ -152,6 +155,7 @@ export function RunDetailPage() {
             <dt>Triggered by</dt>
             <dd>
               {TRIGGER_LABEL[r.trigger] ?? r.trigger}
+              {r.created_by && <> · {r.created_by}</>}
               {r.triggered_by_run_id && (
                 <>
                   {" "}

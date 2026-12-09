@@ -1,6 +1,7 @@
-// Typed client for the API. The token lives in localStorage (set on the Settings page).
+// Typed client for the API. Signed-in browsers use a session cookie; scripts may store an API token.
 import type { Lineage, NodeDetail, RunResult } from "./types-lineage";
 export type * from "./types-lineage";
+export type * from "./api-access";
 export type RunStatus = "queued" | "running" | "success" | "failed" | "cancelled";
 
 export type Trigger = "api" | "ui" | "schedule" | "pull_request" | "merge" | "dependency";
@@ -43,6 +44,7 @@ export interface Run {
   max_parallel: number;
   trigger: Trigger;
   triggered_by_run_id: string | null;
+  created_by: string | null; // the user or API token that started it
   git_branch: string;
   git_sha: string | null;
   exit_code: number | null;
@@ -174,14 +176,6 @@ export interface JobInput {
   run_on_pull_request: boolean;
   run_on_merge: boolean;
 }
-export interface ApiToken {
-  id: string;
-  name: string;
-  prefix: string;
-  created_at: string;
-  last_used_at: string | null;
-  revoked_at: string | null;
-}
 
 const TOKEN_KEY = "dbtui.apiToken";
 export const getToken = (): string => localStorage.getItem(TOKEN_KEY) ?? import.meta.env.VITE_DEV_API_TOKEN ?? "";
@@ -196,11 +190,26 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+/** Headers for every API call: the browser's session cookie goes along by itself (same origin). The
+ * X-Requested-With header lets the API tell our UI from a cross-site form (CSRF). A stored API token
+ * (development and scripts only) is sent as well. */
+export function headers(json = false): Record<string, string> {
+  const token = getToken();
+  return {
+    "X-Requested-With": "dbtui",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(json ? { "Content-Type": "application/json" } : {}),
+  };
+}
+
+/** Fired when the API says the caller is not signed in, so the app can show the sign-in page. */
+export const UNAUTHORIZED = "dbtui:unauthorized";
+
+export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api/v1${path}`, {
     method,
-    headers: { Authorization: `Bearer ${getToken()}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
+    headers: headers(body !== undefined),
+    body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
     let detail = res.statusText;
@@ -210,7 +219,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     } catch {
       /* not JSON */
     }
-    if (res.status === 401) detail = "Missing or invalid API token. Set it in Settings.";
+    if (res.status === 401 && !path.startsWith("/auth/")) window.dispatchEvent(new Event(UNAUTHORIZED));
     throw new ApiError(res.status, detail);
   }
   return res.status === 204 ? (undefined as T) : res.json();
@@ -250,18 +259,15 @@ export const api = {
     request<NodeDetail>("GET", `/environments/${envId}/lineage/node?id=${encodeURIComponent(id)}`),
   runResults: (runId: string) =>
     request<{ run_id: string; available: boolean; results: RunResult[] }>("GET", `/runs/${runId}/results`),
-  tokens: () => request<ApiToken[]>("GET", "/tokens"),
-  createToken: (name: string) => request<ApiToken & { token: string }>("POST", "/tokens", { name }),
-  revokeToken: (id: string) => request<void>("DELETE", `/tokens/${id}`),
 };
 
-/** Follow a run's log (Server-Sent Events over fetch, so the token can be sent as a header). */
+/** Follow a run's log (Server-Sent Events over fetch, so the same headers as other calls are sent). */
 export async function followLogs(
   runId: string,
   onLine: (line: string) => void,
   signal: AbortSignal,
 ): Promise<RunStatus | null> {
-  const res = await fetch(`/api/v1/runs/${runId}/logs`, { headers: { Authorization: `Bearer ${getToken()}` }, signal });
+  const res = await fetch(`/api/v1/runs/${runId}/logs`, { headers: headers(), signal });
   if (!res.ok || !res.body) throw new ApiError(res.status, "Could not open the log stream");
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";

@@ -1,3 +1,4 @@
+import { Can } from "../auth";
 import { CalendarClock, Pencil, Play, Plus, Trash2, Workflow } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -70,15 +71,17 @@ export function JobsPage() {
   return (
     <>
       <PageHeader title="Jobs">
-        <button
-          className="btn btn--primary"
-          type="button"
-          onClick={() => setEditing(editing ? null : "new")}
-          aria-expanded={editing === "new"}
-        >
-          <Plus size={14} aria-hidden="true" />
-          New job
-        </button>
+        <Can role="developer">
+          <button
+            className="btn btn--primary"
+            type="button"
+            onClick={() => setEditing(editing ? null : "new")}
+            aria-expanded={editing === "new"}
+          >
+            <Plus size={14} aria-hidden="true" />
+            New job
+          </button>
+        </Can>
       </PageHeader>
       <p className="lead">
         A job is a graph of dbt tasks for one environment. Run it now, on a schedule, on pull requests and merges, after
@@ -162,28 +165,34 @@ export function JobsPage() {
                   )}
                 </td>
                 <td className="cell-actions nowrap">
-                  <button className="btn btn--secondary" type="button" onClick={() => void runNow(j)}>
-                    <Play size={14} aria-hidden="true" />
-                    Run now
-                  </button>
-                  <button
-                    className="btn btn--icon"
-                    type="button"
-                    aria-label={`Edit job ${j.name}`}
-                    onClick={() => setEditing(j)}
-                  >
-                    <Pencil size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    className="btn btn--icon"
-                    type="button"
-                    aria-label={`Delete job ${j.name}`}
-                    onClick={() =>
-                      confirm(`Delete job ${j.name}? Its runs stay in the history.`) && act(api.deleteJob(j.id))
-                    }
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
+                  <Can role="developer">
+                    <button className="btn btn--secondary" type="button" onClick={() => void runNow(j)}>
+                      <Play size={14} aria-hidden="true" />
+                      Run now
+                    </button>
+                  </Can>
+                  <Can role="developer">
+                    <button
+                      className="btn btn--icon"
+                      type="button"
+                      aria-label={`Edit job ${j.name}`}
+                      onClick={() => setEditing(j)}
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                    </button>
+                  </Can>
+                  <Can role="developer">
+                    <button
+                      className="btn btn--icon"
+                      type="button"
+                      aria-label={`Delete job ${j.name}`}
+                      onClick={() =>
+                        confirm(`Delete job ${j.name}? Its runs stay in the history.`) && act(api.deleteJob(j.id))
+                      }
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </Can>
                 </td>
               </tr>
             ))}

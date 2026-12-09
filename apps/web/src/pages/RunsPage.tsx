@@ -1,3 +1,4 @@
+import { Can } from "../auth";
 import { GitPullRequest, Play, X } from "lucide-react";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -134,10 +135,12 @@ export function RunsPage() {
   return (
     <>
       <PageHeader title="Runs">
-        <button className="btn btn--primary" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          <Play size={14} aria-hidden="true" />
-          New run
-        </button>
+        <Can role="developer">
+          <button className="btn btn--primary" type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+            <Play size={14} aria-hidden="true" />
+            New run
+          </button>
+        </Can>
       </PageHeader>
       {open && projects.data && jobs.data && (
         <RunJobPanel projects={projects.data} jobs={jobs.data} onClose={() => setOpen(false)} />
@@ -196,7 +199,10 @@ export function RunsPage() {
                 <td>
                   <StatusBadge status={r.status} />
                 </td>
-                <td className="nowrap">{TRIGGER_LABEL[r.trigger] ?? r.trigger}</td>
+                <td className="nowrap">
+                  {TRIGGER_LABEL[r.trigger] ?? r.trigger}
+                  {r.created_by && <div className="muted small">{r.created_by}</div>}
+                </td>
                 <td className="mono nowrap" title={r.git_sha ?? undefined}>
                   {r.git_sha ? r.git_sha.slice(0, 7) : "—"}{" "}
                   {r.pull_request ? (

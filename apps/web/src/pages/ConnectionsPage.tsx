@@ -1,3 +1,4 @@
+import { Can } from "../auth";
 import { Database, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, type Adapter, type Connection } from "../api";
@@ -108,15 +109,17 @@ export function ConnectionsPage() {
   return (
     <>
       <PageHeader title="Connections">
-        <button
-          className="btn btn--primary"
-          type="button"
-          onClick={() => setEditing(editing === "new" ? null : "new")}
-          aria-expanded={editing === "new"}
-        >
-          <Plus size={14} aria-hidden="true" />
-          New connection
-        </button>
+        <Can role="admin">
+          <button
+            className="btn btn--primary"
+            type="button"
+            onClick={() => setEditing(editing === "new" ? null : "new")}
+            aria-expanded={editing === "new"}
+          >
+            <Plus size={14} aria-hidden="true" />
+            New connection
+          </button>
+        </Can>
       </PageHeader>
       <p className="lead">
         Warehouse credentials for environments. Passwords are encrypted at rest, never returned by the API, and reach
@@ -139,24 +142,28 @@ export function ConnectionsPage() {
                   <p className="muted">{label}</p>
                 </div>
                 <div className="toolbar__actions">
-                  <button
-                    className="btn btn--icon"
-                    type="button"
-                    aria-label={`Edit ${c.name}`}
-                    onClick={() => setEditing(editing === c.id ? null : c.id)}
-                  >
-                    <Pencil size={14} aria-hidden="true" />
-                  </button>
-                  <button
-                    className="btn btn--icon"
-                    type="button"
-                    aria-label={`Delete ${c.name}`}
-                    onClick={() =>
-                      confirm(`Delete connection ${c.name}?`) && api.deleteConnection(c.id).then(done, setError)
-                    }
-                  >
-                    <Trash2 size={14} aria-hidden="true" />
-                  </button>
+                  <Can role="admin">
+                    <button
+                      className="btn btn--icon"
+                      type="button"
+                      aria-label={`Edit ${c.name}`}
+                      onClick={() => setEditing(editing === c.id ? null : c.id)}
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                    </button>
+                  </Can>
+                  <Can role="admin">
+                    <button
+                      className="btn btn--icon"
+                      type="button"
+                      aria-label={`Delete ${c.name}`}
+                      onClick={() =>
+                        confirm(`Delete connection ${c.name}?`) && api.deleteConnection(c.id).then(done, setError)
+                      }
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </Can>
                 </div>
               </header>
               <dl className="kv card__body">

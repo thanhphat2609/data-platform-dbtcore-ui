@@ -15,6 +15,7 @@ from .api import (
     runs,
     studio,
     studio_files,
+    studio_terminal,
     tokens,
     users,
 )
@@ -32,6 +33,7 @@ from .runner.base import Runner
 from .runner.docker import DockerOptions, DockerRunner
 from .runs.manager import RunManager
 from .studio.service import Studio
+from .studio.terminal import Terminal
 from .users.audit import audit_middleware
 
 
@@ -69,6 +71,8 @@ def create_app(
         app.state.github = github_app or GitHubApp(st)
         app.state.manager = RunManager(st, run_with, app.state.sessions, github=app.state.github)
         app.state.studio = Studio(st, run_with, github=app.state.github)
+        app.state.terminal = Terminal(st.logs_path, app.state.sessions, app.state.studio.dbt, st.studio_timeout_seconds)
+        app.state.terminal.recover_interrupted()
         app.state.manager.add_listener(DependencyTrigger(app.state.sessions, app.state.manager, new_id))
         if app.state.github.configured:
             app.state.manager.add_listener(CheckReporter(app.state.github, app.state.sessions, st.public_url).sync)
@@ -81,17 +85,19 @@ def create_app(
             yield
         finally:
             await app.state.scheduler.stop()
+            await app.state.terminal.shutdown()
             await app.state.manager.shutdown()
             engine.dispose()
 
-    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.6.0", lifespan=lifespan)
+    app = FastAPI(title="data-platform-dbtcore-ui API", version="0.7.0", lifespan=lifespan)
     app.middleware("http")(audit_middleware)
 
     @app.get("/api/v1/health", tags=["health"])
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    routers = (connections, projects, environments, jobs, runs, lineage, studio, studio_files, tokens, users, audit)
+    routers = (connections, projects, environments, jobs, runs, lineage)
+    routers += (studio, studio_files, studio_terminal, tokens, users, audit)
     for module in routers:
         app.include_router(module.router, dependencies=[Depends(require_auth)])
     # Sign-in routes: status, setup and login are open; the others check the caller themselves.

@@ -20,7 +20,7 @@ from ..connections.profiles import ProfileError, build_profiles, read_profile_na
 from ..connections.secrets import SecretBox, SecretsUnavailable
 from ..db.models import Connection, Environment
 from ..runner.base import Runner, RunSpec
-from ..runs.execution import PACKAGE_FILES, run_container
+from ..runs.execution import PACKAGE_FILES, Say, run_container
 from .events import Outcome, read_events
 
 MAX_LINES = 5000
@@ -107,6 +107,61 @@ class StudioDbt:
         has_packages = any((project_dir / f).is_file() for f in PACKAGE_FILES)
         return has_packages and not (project_dir / "dbt_packages").is_dir()
 
+    async def stream(
+        self, target: Target, command: list[str], say: Say, cancel: asyncio.Event, timeout: float
+    ) -> tuple[int | None, str | None]:
+        """Run ``dbt <command>`` with its output to ``say`` (the terminal). Returns (exit code, error)."""
+        async with self._slots:
+            work = target.scratch / uuid4().hex[:12]
+            try:
+                image, env = self._prepare(target, work / "profiles")
+                deadline = asyncio.get_running_loop().time() + timeout
+                first = [["deps"]] if self._needs_deps(target.project_dir) and command[0] != "deps" else []
+                if first:
+                    say("[dbtui] The project has packages: running dbt deps first")
+                for cmd in [*first, command]:
+                    code, timed_out = await self._container(target, work, image, env, cmd, deadline, say, cancel)
+                    if timed_out:
+                        return code, "Timed out"
+                    if cancel.is_set():
+                        return code, "Cancelled"
+                    if code != 0:
+                        return code, f"dbt {cmd[0]} exited with code {code}"
+                return 0, None
+            finally:
+                shutil.rmtree(work, ignore_errors=True)
+
+    async def _container(  # noqa: PLR0913
+        self,
+        target: Target,
+        work: Path,
+        image: str,
+        env: dict[str, str],
+        command: list[str],
+        deadline: float,
+        say: Say,
+        cancel: asyncio.Event | None = None,
+    ) -> tuple[int, bool]:
+        spec = RunSpec(
+            run_id=f"studio-{uuid4().hex[:12]}",
+            project_dir=str(target.project_dir),
+            command=command,
+            image=image,
+            profiles_dir=str(work / "profiles"),
+            env=env,
+        )
+        stop = asyncio.Event() if cancel is None else cancel
+
+        async def watch() -> None:  # a cancel while dbt runs stops its container
+            await stop.wait()
+            await self._runner.cancel(spec.run_id)
+
+        watcher = asyncio.create_task(watch())
+        try:
+            return await run_container(self._runner, spec, deadline, say, stop.is_set)
+        finally:
+            watcher.cancel()
+
     async def _one(
         self, target: Target, work: Path, image: str, env: dict[str, str], command: list[str], deadline: float
     ) -> Outcome:
@@ -116,15 +171,8 @@ class StudioDbt:
             if len(lines) < MAX_LINES:
                 lines.append(line)
 
-        spec = RunSpec(
-            run_id=f"studio-{uuid4().hex[:12]}",
-            project_dir=str(target.project_dir),
-            command=["--log-format", "json", *command],
-            image=image,
-            profiles_dir=str(work / "profiles"),
-            env=env,
-        )
-        code, timed_out = await run_container(self._runner, spec, deadline, say, lambda: False)
+        json_command = ["--log-format", "json", *command]
+        code, timed_out = await self._container(target, work, image, env, json_command, deadline, say)
         outcome = read_events(lines)
         outcome.ok = code == 0 and not timed_out
         if timed_out:

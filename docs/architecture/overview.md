@@ -9,7 +9,7 @@ flowchart LR
   caddy --> api["api<br/>FastAPI"]
   api --> studio["Studio<br/>a git working copy per person,<br/>files, commit + push, pull requests"]
   studio -->|"clone, push<br/>(credentials by env)"| repo
-  studio -->|"compile, preview<br/>own dev schema"| runner
+  studio -->|"compile, preview, terminal<br/>own dev schema"| runner
   api --> authz["Sign-in and roles<br/>session cookies, API tokens,<br/>one role table, audit log"]
   api --> db[("App database<br/>connections and repo credentials (encrypted),<br/>projects, environments, jobs + task DAGs,<br/>runs + task state, users, session and token hashes,<br/>audit log, Studio branches<br/>SQLite: dev · PostgreSQL: prod")]
   api --> hooks["GitHub webhooks<br/>PR and merge triggers<br/>forks skipped"]
@@ -49,6 +49,8 @@ erDiagram
   USER ||--o{ STUDIO_WORKSPACE : "works in"
   PROJECT ||--o{ STUDIO_WORKSPACE : "cloned in"
   ENVIRONMENT |o--o{ STUDIO_WORKSPACE : "connection for"
+  USER ||--o{ STUDIO_COMMAND : "runs"
+  PROJECT ||--o{ STUDIO_COMMAND : "in"
   CONNECTION {
     string name
     string adapter
@@ -96,6 +98,13 @@ erDiagram
     string branch
     string base_branch
     string dev_schema
+  }
+  STUDIO_COMMAND {
+    json command
+    string branch
+    string dev_schema
+    string status
+    int exit_code
   }
   AUDIT_EVENT {
     datetime at
@@ -165,7 +174,7 @@ All timestamps are stored and returned in UTC with an offset (`UTCDateTime`), on
 | Lineage and results | `app/artifacts` | Parses kept `manifest.json` and `run_results.json` (cached); lineage, node details, run results |
 | Scheduler | asyncio, in the API process | Starts due jobs from their cron schedules. See [ADR 0006](../adr/0006-in-process-scheduler.md) |
 | GitHub | webhook route, `GitHubApp` client, `CheckReporter` | Pull request and merge triggers, check runs, App installation tokens. See [ADR 0007](../adr/0007-github-integration.md) |
-| Runner | `Runner` protocol, `DockerRunner` | Executes a dbt command in an isolated container (runs, and Studio compile and preview) |
+| Runner | `Runner` protocol, `DockerRunner` | Executes a dbt command in an isolated container (runs, and Studio compile, preview and terminal commands) |
 | App database | SQLite (non-prod), PostgreSQL 16 (prod) | App state (not your warehouse). See [ADR 0004](../adr/0004-sqlite-non-prod-postgres-prod.md) |
 | Caddy | Caddy 2 | TLS and routing in prod |
 

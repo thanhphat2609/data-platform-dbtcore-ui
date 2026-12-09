@@ -6,6 +6,7 @@ Opt-in, like test_docker_e2e.py (same environment variables).
 import os
 import shutil
 import subprocess
+import time
 
 from fastapi.testclient import TestClient
 
@@ -57,3 +58,16 @@ def test_compile_and_preview_with_real_dbt(settings, tmp_path):
         # dbt's output stays out of the commit.
         changes = c.get(base, headers=dev).json()["status"]["changes"]
         assert changes == [], changes
+
+        # The terminal: a real dbt build of the whole project into the person's schema.
+        cmd = c.post(f"{base}/commands", headers=dev, json={"command": "dbt build"}).json()
+        url = f"{base}/commands/{cmd['id']}"
+        for _ in range(600):
+            done = c.get(url, headers=dev).json()
+            if done["status"] != "running":
+                break
+            time.sleep(0.5)
+        log = c.get(f"{url}/logs", headers=dev).text
+        assert done["status"] == "success", log
+        assert "dbt_ana" in log and "Completed successfully" in log
+        assert c.get(base, headers=dev).json()["status"]["changes"] == []

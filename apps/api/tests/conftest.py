@@ -98,6 +98,7 @@ def make_repo(root: Path, subdir: str = "analytics", profile: str = "shop", pack
 
 
 TABLES = (
+    "studio_commands",
     "studio_workspaces",
     "audit_events",
     "user_sessions",

@@ -46,5 +46,6 @@ nav:
       - "0009 Lineage from run artifacts": adr/0009-lineage-from-run-artifacts.md
       - "0010 Users, roles and audit": adr/0010-users-roles-and-audit.md
       - "0011 Studio working copies": adr/0011-studio-working-copies.md
+      - "0012 Studio terminal": adr/0012-studio-terminal.md
   - Research: research/reference-projects.md
   - Roadmap: roadmap.md

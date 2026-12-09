@@ -260,35 +260,3 @@ export const api = {
   runResults: (runId: string) =>
     request<{ run_id: string; available: boolean; results: RunResult[] }>("GET", `/runs/${runId}/results`),
 };
-
-/** Follow a run's log (Server-Sent Events over fetch, so the same headers as other calls are sent). */
-export async function followLogs(
-  runId: string,
-  onLine: (line: string) => void,
-  signal: AbortSignal,
-): Promise<RunStatus | null> {
-  const res = await fetch(`/api/v1/runs/${runId}/logs`, { headers: headers(), signal });
-  if (!res.ok || !res.body) throw new ApiError(res.status, "Could not open the log stream");
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  let final: RunStatus | null = null;
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += value;
-    let sep: number;
-    while ((sep = buffer.indexOf("\n\n")) !== -1) {
-      const event = buffer.slice(0, sep);
-      buffer = buffer.slice(sep + 2);
-      const isEnd = event.startsWith("event: end");
-      const data = event
-        .split("\n")
-        .find((l) => l.startsWith("data: "))
-        ?.slice(6);
-      if (data === undefined) continue;
-      if (isEnd) final = (JSON.parse(data) as { status: RunStatus }).status;
-      else onLine(JSON.parse(data) as string);
-    }
-  }
-  return final;
-}

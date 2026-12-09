@@ -47,6 +47,18 @@ export interface DbtOutput {
   log: string[];
 }
 export type DbtInput = { path: string } | { sql: string };
+/** A dbt command run in the Studio terminal. */
+export interface TerminalCommand {
+  id: string;
+  command: string[];
+  branch: string;
+  dev_schema: string;
+  status: "running" | "success" | "failed" | "cancelled";
+  exit_code: number | null;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
 
 const q = (path: string) => `path=${encodeURIComponent(path)}`;
 
@@ -72,6 +84,11 @@ export const studio = (projectId: string) => {
       }),
     compile: (input: DbtInput) => request<DbtOutput>("POST", `${base}/compile`, input),
     preview: (input: DbtInput, limit = 100) => request<DbtOutput>("POST", `${base}/preview`, { ...input, limit }),
+    commands: () => request<TerminalCommand[]>("GET", `${base}/commands`),
+    command: (id: string) => request<TerminalCommand>("GET", `${base}/commands/${id}`),
+    runCommand: (command: string) => request<TerminalCommand>("POST", `${base}/commands`, { command }),
+    cancelCommand: (id: string) => request<TerminalCommand>("POST", `${base}/commands/${id}/cancel`),
+    commandLogsUrl: (id: string) => `/api/v1${base}/commands/${id}/logs`,
   };
 };
 export type StudioApi = ReturnType<typeof studio>;

@@ -2,7 +2,7 @@
 
 Self-hosted web UI and API for dbt Core: run and schedule jobs, trigger them via API, monitor runs and logs, explore lineage, and connect GitHub.
 
-> **Status: milestone 3 done.** Connections, projects with environments and private-repository access, saved jobs with cron schedules, GitHub pull request and merge triggers with checks, API tokens, and dbt runs in Docker with live logs work end to end. Lineage and test results are next; see the [roadmap](docs/roadmap.md).
+> **Status: milestone 5 done.** Connections, projects with environments and private-repository access, jobs as task DAGs with schedules and job dependencies, GitHub pull request and merge triggers with checks, API tokens, dbt runs in Docker with live logs, and model lineage with test results work end to end. Users and roles are next; see the [roadmap](docs/roadmap.md).
 
 Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 
@@ -15,9 +15,9 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 |---|---|---|
 | ![Jobs: graph of jobs that run after each other, task counts, schedules, last run](docs/images/ui-jobs-light.png) | ![Run detail: a 5-task graph with each task's status, started by its upstream job, streamed dbt output](docs/images/ui-run-detail-dark.png) | ![Settings: GitHub webhook status and URL, API tokens](docs/images/ui-settings-light.png) |
 
-| Projects: repository access and environments | Connections (secrets encrypted) |
-|---|---|
-| ![Projects with public and deploy-key access, check access result, environments](docs/images/ui-projects-light.png) | ![Connections with the password shown as set, never its value](docs/images/ui-connections-light.png) |
+| Lineage: latest result and tests per model | Projects: repository access and environments | Connections (secrets encrypted) |
+|---|---|---|
+| ![Lineage: models and seeds with their latest status and test counts, a failing test, and a model's tests, columns and compiled SQL](docs/images/ui-lineage-light.png) | ![Projects with public and deploy-key access, check access result, environments](docs/images/ui-projects-light.png) | ![Connections with the password shown as set, never its value](docs/images/ui-connections-light.png) |
 
 ## What it does
 
@@ -27,8 +27,9 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 - **GitHub**: pull requests into an environment's branch run in a schema of their own (`<schema>_pr_<number>`) on the exact commit, and report a check on the pull request (with the GitHub App). Merges run the deploy job. Pull requests from forks never run. Setup: [docs/infrastructure/github.md](docs/infrastructure/github.md).
 - **Runs**: each task runs in its own Docker container, in one checkout; a failed task skips only the tasks after it. The run page shows the task graph with each task's status; select a task to see only its output. `dbt deps` runs first when the project has packages.
 - **API tokens**: create them in Settings for CI, Airflow and scripts. Only a hash is stored; revoke any time.
-- **Monitor**: live logs over SSE, cancel, timeouts, run history with KPIs; `run_results.json` and `manifest.json` are kept per run.
-- **Planned**: model lineage and test results, users and roles, then a Studio (editor and dbt terminal in the browser), notifications. See the [roadmap](docs/roadmap.md).
+- **Lineage**: the models, seeds, snapshots and sources of an environment and how they depend on each other, from its latest dbt artifacts. Each node shows its latest result and how many of its tests pass. Narrow it with dbt-like selectors (`+customers`, `stg_orders+`, `tag:daily`), then build the selection. Select a model for its tests, columns, source and compiled SQL, and recent results; build it alone or with its upstream.
+- **Monitor**: live logs over SSE, cancel, timeouts, run history with KPIs; `run_results.json` and `manifest.json` are kept per run and per task, and a finished run lists every model and test with its status, time and message.
+- **Planned**: users and roles, then a Studio (editor and dbt terminal in the browser), notifications. See the [roadmap](docs/roadmap.md).
 
 ## Architecture
 
@@ -52,6 +53,9 @@ flowchart LR
   runner --> docker["DockerRunner<br/>one container per task<br/>secrets passed as -e NAME"]
   docker -->|"3. dbt deps, seed, build..."| wh[("Your warehouse")]
   mgr -.->|"check runs (GitHub App)"| gh
+  dag -->|"4. manifest.json, run_results.json"| arts[("Artifacts<br/>per run and task")]
+  arts --> lin["Lineage and results<br/>latest manifest per environment,<br/>newest result per node"]
+  api --> lin
 ```
 
 A run comes from the UI, the API (with an API token), the scheduler, or a signed GitHub webhook (pull request or merge). It takes an environment, fetches its branch (or the exact commit GitHub sent) with the project's repository access, writes a `profiles.yml` whose secrets are `{{ env_var('DBTUI_SECRET_...') }}` references, and runs its tasks as a DAG, each in its own container. The decrypted secrets reach only that container's environment. Logs go to a file per run and stream to the UI. In non-prod (Codespaces) there is no Caddy: the browser talks to Vite, which proxies `/api` to FastAPI. More in [docs/architecture](docs/architecture/overview.md).
@@ -74,12 +78,13 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 | API tokens | Done | Created and revoked in the UI; SHA-256 hashes only; last-used time |
 | Live logs | Done | SSE stream, ANSI colors, follow mode |
 | App database | Done | SQLAlchemy + Alembic; tests run on SQLite and PostgreSQL in CI |
-| Web UI | Done for milestone 4 | Runs, run detail (task graph, log per task), jobs (task editor with graph preview, job dependencies), projects, connections, settings; light and dark |
+| Model lineage and test results | Done | From each run's `manifest.json` and `run_results.json` (dbt 1.5+ artifacts); selectors, node details, build from the graph. Tested with real dbt in Docker |
+| Web UI | Done for milestone 5 | Runs, run detail (task graph, log per task, results table), jobs (task editor with graph preview, job dependencies), lineage, projects, connections, settings; light and dark |
 | Code structure | Enforced in CI | Lines ≤ 120 characters, app files ≤ 300 lines, tests ≤ 400 (`scripts/check_structure.py`); ruff and prettier |
 | CI | Done | API tests on SQLite + Postgres, migrations with data, a real dbt run in Docker, web build, image builds |
 | Codespaces setup (non-prod) | Written, untested on GitHub | Runs locally in the same way (Docker + SQLite) |
 | VM deployment (prod) | Images build and start in CI | Not yet deployed to a real VM |
-| Model lineage, test results, users, Studio (IDE) | Planned | See the [roadmap](docs/roadmap.md) |
+| Users and roles, Studio (IDE) | Planned | See the [roadmap](docs/roadmap.md) |
 
 ## Repository layout
 
@@ -92,7 +97,8 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 │   │   │   ├── config.py         DBTUI_* settings
 │   │   │   ├── auth.py           Bearer API-token check
 │   │   │   ├── validation.py     names, git URLs, branches, dbt command allowlist
-│   │   │   ├── api/              routes: connections, projects + environments, jobs, runs + logs, tokens, github
+│   │   │   ├── api/              routes: connections, projects + environments, jobs, runs + logs, lineage, tokens, github
+│   │   │   ├── artifacts/        dbt manifest + run results parsing, lineage and node details
 │   │   │   ├── connections/      adapter field specs, secret encryption, profiles.yml generation
 │   │   │   ├── db/               SQLAlchemy models (UTC timestamps) and sessions
 │   │   │   ├── git/              repository access: deploy keys, tokens, git environment
@@ -101,11 +107,11 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 │   │   │   ├── runs/             RunManager, task DAG executor, checkout + profiles, run creation
 │   │   │   └── runner/           Runner protocol + DockerRunner
 │   │   ├── migrations/           Alembic
-│   │   └── tests/                pytest (unit, API, jobs + scheduler, GitHub, migrations, Docker runner, opt-in e2e)
+│   │   └── tests/                pytest (unit, API, jobs + scheduler, orchestration, lineage, GitHub, migrations, opt-in e2e)
 │   └── web/                      React + Vite app
-│       ├── src/pages/            Runs, RunDetail, Jobs (+ jobs/: form, task editor), Projects (+ projects/), Connections, Settings
+│       ├── src/pages/            Runs, RunDetail (+ runs/), Jobs (+ jobs/), Lineage (+ lineage/: selector, node panel), Projects, Connections, Settings
 │       ├── src/project.tsx       selected project (sidebar switcher)
-│       ├── src/components/       StatusBadge, AnsiLine, DagGraph, shared UI
+│       ├── src/components/       StatusBadge, ResultBadge, AnsiLine, DagGraph, shared UI
 │       ├── src/styles/           design tokens (tokens.css) and component styles
 │       └── scripts/              screenshots.mjs (make screenshots)
 ├── examples/jaffle-mini/         tiny dbt project used by the e2e test and the dev setup

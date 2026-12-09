@@ -49,6 +49,8 @@ try {
     { name: "runs", path: "/", ready: "table" },
     { name: "run-detail", path: `/runs/${shown.id}`, ready: "text=Finished:" },
     { name: "jobs", path: "/jobs", ready: "table" },
+    // The lineage of the shown run's environment, with one model selected (prefers one with a failing test).
+    { name: "lineage", path: `/lineage?env=${shown.environment_id}`, ready: ".dag__node", lineage: true },
     { name: "projects", path: "/projects", ready: "h2" },
     { name: "connections", path: "/connections", ready: "text=encrypted" },
     { name: "settings", path: "/settings", ready: "text=API tokens" },
@@ -65,6 +67,11 @@ try {
     for (const p of pages) {
       await page.goto(url + p.path, { waitUntil: "networkidle" });
       await page.locator(p.ready).first().waitFor({ timeout: 15000 });
+      if (p.lineage) {
+        const failing = page.locator(".dag__node", { hasText: "failing" });
+        await ((await failing.count()) ? failing : page.locator(".dag__node")).first().click();
+        await page.locator(".node-panel").waitFor({ timeout: 15000 });
+      }
       await page.waitForTimeout(400);
       const file = `${outDir}/ui-${p.name}-${scheme}.png`;
       await page.screenshot({ path: file });

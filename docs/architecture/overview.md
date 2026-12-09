@@ -20,6 +20,9 @@ flowchart LR
   runner --> docker["DockerRunner<br/>one container per task<br/>secrets passed as -e NAME"]
   docker -->|"3. dbt deps, seed, build..."| wh[("Your warehouse")]
   mgr -.->|"check runs (GitHub App)"| gh
+  dag -->|"4. manifest.json, run_results.json"| arts[("Artifacts<br/>per run and task")]
+  arts --> lin["Lineage and results<br/>latest manifest per environment,<br/>newest result per node"]
+  api --> lin
 ```
 
 In non-prod there is no Caddy: the browser talks to Vite, which proxies `/api` to FastAPI.
@@ -113,6 +116,7 @@ All timestamps are stored and returned in UTC with an offset (`UTCDateTime`), on
 5. Output goes to a log file per run, each task's lines prefixed with `[task]`; `GET /runs/{id}/logs` streams it over SSE (`?task=` for one task).
 6. On exit the run becomes `success`, `failed` (any task failed) or `cancelled`; each task's `run_results.json` and `manifest.json` are kept and the workspace is deleted. A successful run, except a pull request run, starts the jobs that run after its job once all their upstream jobs have succeeded. Runs left active by an API restart are marked failed at startup.
 7. With the GitHub App, a GitHub-triggered run is mirrored to a check run on its commit: queued, in progress, then success, failure or cancelled, with a link back to the run.
+8. The kept artifacts feed the run's results table (`GET /runs/{id}/results`) and the environment's lineage (`GET /environments/{id}/lineage`): the newest manifest of its recent non-pull-request runs, with each node's newest result. See [ADR 0009](../adr/0009-lineage-from-run-artifacts.md).
 
 | Part | Tech | Responsibility |
 |---|---|---|
@@ -121,6 +125,7 @@ All timestamps are stored and returned in UTC with an offset (`UTCDateTime`), on
 | RunManager | asyncio, in the API process | Queue with a concurrency limit, one run per job at a time, clone, `profiles.yml`, log files |
 | Task DAG executor | asyncio (`dag_executor`, `orchestrator`) | Tasks in dependency order and in parallel, retries, `upstream_failed`, timeout, cancel, artifacts |
 | Job dependencies | RunManager listener | Starts jobs whose upstream jobs have all succeeded; claimed atomically across processes |
+| Lineage and results | `app/artifacts` | Parses kept `manifest.json` and `run_results.json` (cached); lineage, node details, run results |
 | Scheduler | asyncio, in the API process | Starts due jobs from their cron schedules. See [ADR 0006](../adr/0006-in-process-scheduler.md) |
 | GitHub | webhook route, `GitHubApp` client, `CheckReporter` | Pull request and merge triggers, check runs, App installation tokens. See [ADR 0007](../adr/0007-github-integration.md) |
 | Runner | `Runner` protocol, `DockerRunner` | Executes a dbt command in an isolated container |

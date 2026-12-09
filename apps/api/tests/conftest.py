@@ -37,6 +37,8 @@ class FakeRunner:
         self.active = 0
         self.peak = 0  # most containers running at once
         self.seen_profiles: list[str] = []
+        # Files a "dbt" container writes to its target folder, e.g. {"manifest.json": "{...}"}
+        self.artifacts: dict[str, str] = {}
         self._cancelled: dict[str, asyncio.Event] = {}
         self._current: dict[str, RunSpec] = {}
 
@@ -47,6 +49,11 @@ class FakeRunner:
         self.active += 1
         self.peak = max(self.peak, self.active)
         self.seen_profiles.append((Path(spec.profiles_dir) / "profiles.yml").read_text())
+        if self.artifacts:
+            target = Path(spec.project_dir) / spec.env.get("DBT_TARGET_PATH", "target")
+            target.mkdir(parents=True, exist_ok=True)
+            for name, text in self.artifacts.items():
+                (target / name).write_text(text)
 
     async def logs(self, run_id: str) -> AsyncIterator[str]:
         for line in self.lines:

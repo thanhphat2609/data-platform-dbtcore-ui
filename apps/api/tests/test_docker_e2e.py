@@ -71,11 +71,11 @@ def test_dbt_build_in_docker(settings, tmp_path, dag):
         proj = c.post(
             "/api/v1/projects", headers=AUTH, json={"name": "jaffle", "git_url": str(repo), "subdir": "jaffle-mini"}
         ).json()
-        c.post(
+        ci = c.post(
             f"/api/v1/projects/{proj['id']}/environments",
             headers=AUTH,
             json={"name": "ci", "git_branch": "main", "connection_id": conn["id"], "target_schema": "dbtui_e2e"},
-        )
+        ).json()
         body = {"project": "jaffle", "environment": "ci", "command": ["build"]}
         if dag:
             # Seeds, then staging, then the mart and the staging tests side by side.
@@ -86,6 +86,11 @@ def test_dbt_build_in_docker(settings, tmp_path, dag):
         assert run["status"] == "success", logs
         assert "warehouse-dev" not in logs
         assert (st.artifacts_path / run_id / "run_results.json").is_file()
+        results = c.get(f"/api/v1/runs/{run_id}/results", headers=AUTH).json()
+        assert results["available"] and all(r["status"] in ("success", "pass") for r in results["results"])
+        lineage = c.get(f"/api/v1/environments/{ci['id']}/lineage", headers=AUTH).json()
+        customers = next(n for n in lineage["nodes"] if n["name"] == "customers")
+        assert customers["last"]["status"] == "success" and customers["tests"]["failed"] == 0
         if not dag:
             assert "PASS=12" in logs and "ERROR=0" in logs
             return

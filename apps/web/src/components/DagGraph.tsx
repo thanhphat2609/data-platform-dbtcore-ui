@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { RunStatus, TaskStatus } from "../api";
 import { StatusBadge } from "./StatusBadge";
 
@@ -7,9 +8,11 @@ export interface DagNode {
   detail?: string; // e.g. the dbt command
   dependsOn: string[];
   status?: RunStatus | TaskStatus;
+  badge?: ReactNode; // shown instead of the status badge or the detail
+  tone?: string; // colors the node's edge, e.g. "success", "failed"; defaults to the status
 }
 
-const W = 184;
+const W = 212;
 const H = 56;
 const GAP_X = 56;
 const GAP_Y = 14;
@@ -79,11 +82,13 @@ export function DagGraph({
         </svg>
         {nodes.map((n) => {
           const p = pos.get(n.id)!;
-          const cls = `dag__node${n.status ? ` dag__node--${n.status}` : ""}${selected === n.id ? " is-selected" : ""}`;
+          const tone = n.tone ?? n.status;
+          const cls = `dag__node${tone ? ` dag__node--${tone}` : ""}${selected === n.id ? " is-selected" : ""}`;
           const body = (
             <>
               <span className="dag__label">{n.label}</span>
-              {n.status ? <StatusBadge status={n.status} /> : <span className="dag__detail">{n.detail}</span>}
+              {n.badge ??
+                (n.status ? <StatusBadge status={n.status} /> : <span className="dag__detail">{n.detail}</span>)}
             </>
           );
           const style = { left: p.x, top: p.y, width: W, height: H };

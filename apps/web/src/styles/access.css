@@ -69,4 +69,5 @@
 }
 .cell-actions .btn {
   white-space: nowrap;
+  vertical-align: middle;
 }

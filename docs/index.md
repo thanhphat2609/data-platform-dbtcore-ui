@@ -1,6 +1,6 @@
 # data-platform-dbtcore-ui
 
-Self-hosted web UI and API for dbt Core: edit models in the browser, run and schedule jobs, trigger them via API or GitHub, monitor runs and logs, explore lineage, and get told when a job fails. One VM in production, a codespace for development.
+**Strata**: self-hosted web UI and API for dbt Core: edit models in the browser, run and schedule jobs, trigger them via API or GitHub, monitor runs and logs, explore lineage, and get told when a job fails. One VM in production, a codespace for development.
 
 **Status:** milestone 9 done. See the [roadmap](roadmap.md).
 

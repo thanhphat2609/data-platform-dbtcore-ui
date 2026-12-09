@@ -4,11 +4,13 @@
   display: grid;
   grid-template-columns: minmax(200px, 280px) minmax(240px, 1fr) auto;
   gap: var(--space-md);
-  align-items: end;
+  align-items: start;
   margin-bottom: var(--space-md);
 }
+/* On the row of the boxes, below the labels, like buttons in .form-grid. */
 .lineage-toolbar .btn {
-  margin-bottom: 20px;
+  height: var(--control-height);
+  margin-top: calc(var(--label-height) + 4px);
 }
 .dag__meta {
   display: flex;

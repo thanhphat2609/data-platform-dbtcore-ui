@@ -263,3 +263,6 @@
   flex: none;
   white-space: nowrap;
 }
+.studio-commit .btn {
+  height: var(--control-height);
+}

@@ -1,6 +1,6 @@
 # data-platform-dbtcore-ui
 
-Self-hosted web UI and API for dbt Core: edit models in the browser, run and schedule jobs, trigger them via API, monitor runs and logs, explore lineage, and connect GitHub.
+**Strata**: self-hosted web UI and API for dbt Core: edit models in the browser, run and schedule jobs, trigger them via API, monitor runs and logs, explore lineage, and connect GitHub.
 
 > **Status: milestone 9 done.** Connections, projects with environments and private-repository access, jobs as task DAGs with schedules and job dependencies, GitHub pull request and merge triggers with checks, dbt runs in Docker with live logs, model lineage with test results, users with roles, project-scoped API tokens and an audit log, the Studio (edit on your own branch, compile and preview, a dbt terminal, commit, pull request), and production operations (hardened run containers, Slack, webhook and email notifications, Prometheus metrics, backups and restore) work end to end. Next: SSO and a separate runner; see the [roadmap](docs/roadmap.md).
 

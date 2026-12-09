@@ -101,6 +101,7 @@ apps/api/
   tests/test_docker_runner.py  DockerRunner against a fake docker CLI
   tests/test_docker_e2e.py     Real dbt in Docker (opt-in: pytest -m docker)
 apps/web/
+  src/brand.ts                 PRODUCT_NAME (Strata): the UI's name, in one place
   src/App.tsx                  Router and shell (sidebar nav, project switcher)
   src/auth.tsx                 AuthProvider (sign-in gate), useAuth, <Can role> to hide actions
   src/api-studio.ts            Studio API + types
@@ -125,7 +126,8 @@ apps/web/
   src/components/              StatusBadge, ResultBadge (dbt statuses), AnsiLine, DagGraph (tasks/jobs/lineage), ui.tsx
   src/styles/tokens.css        Design tokens (light + dark + run-status + log colors)
   src/styles/*.css             base, controls, content, features, orchestration, lineage, access, studio: styles that consume the tokens
-  scripts/screenshots.mjs      Captures docs/images/ui-*-{light,dark}.png (make screenshots)
+  scripts/screenshots.mjs      Captures docs/images/ui-*-{light,dark}.png (make screenshots); fails on misaligned form rows
+  scripts/alignment.mjs        The form-row alignment check used by screenshots.mjs
   Caddyfile                    Serves the built SPA in the web image
 scripts/check_structure.py     Line length (120) and file size limits (300 app / 400 tests), run in CI
 scripts/demo_data.py          make demo: sample people, connection, project, jobs, channel, a run (through the API)

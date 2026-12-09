@@ -11,10 +11,15 @@ def test_health_is_public_everything_else_needs_a_token(client):
 
 
 def test_connection_secrets_are_never_returned(client):
-    created = client.post("/api/v1/connections", headers=AUTH, json={
-        "name": "wh", "adapter": "postgres",
-        "values": {"host": "h", "user": "u", "password": "s3cret-pw", "dbname": "d"},
-    })
+    created = client.post(
+        "/api/v1/connections",
+        headers=AUTH,
+        json={
+            "name": "wh",
+            "adapter": "postgres",
+            "values": {"host": "h", "user": "u", "password": "s3cret-pw", "dbname": "d"},
+        },
+    )
     assert created.status_code == 201, created.text
     body = created.json()
     assert body["secrets_set"] == ["password"] and "password" not in body["config"]
@@ -28,7 +33,10 @@ def test_connection_secrets_are_never_returned(client):
 
 def test_connection_validation(client):
     def post(values, adapter="postgres"):
-        return client.post("/api/v1/connections", headers=AUTH, json={"name": "x", "adapter": adapter, "values": values})
+        return client.post(
+            "/api/v1/connections", headers=AUTH, json={"name": "x", "adapter": adapter, "values": values}
+        )
+
     assert post({"host": "h"}).status_code == 422  # missing required fields
     assert post({}, adapter="oracle").status_code == 422
     assert post({"host": "h", "user": "u", "password": "p", "dbname": "d", "nope": "1"}).status_code == 422
@@ -37,20 +45,26 @@ def test_connection_validation(client):
 def test_project_and_environment_validation(client, tmp_path):
     def proj(**kw):
         return client.post("/api/v1/projects", headers=AUTH, json={"name": "p", "git_url": str(tmp_path), **kw})
+
     assert proj(subdir="../../etc").status_code == 422
     assert proj(git_url="-uevil").status_code == 422
     p = proj()
     assert p.status_code == 201
     assert proj().status_code == 409  # duplicate name
-    env = client.post(f"/api/v1/projects/{p.json()['id']}/environments", headers=AUTH, json={
-        "name": "qa", "git_branch": "main", "connection_id": "missing", "target_schema": "s"})
+    env = client.post(
+        f"/api/v1/projects/{p.json()['id']}/environments",
+        headers=AUTH,
+        json={"name": "qa", "git_branch": "main", "connection_id": "missing", "target_schema": "s"},
+    )
     assert env.status_code == 422
 
 
 def test_run_end_to_end_with_generated_profile(client, runner, tmp_path):
     repo = make_repo(tmp_path)
     ids = setup_env(client, str(repo))
-    resp = client.post("/api/v1/runs", headers=AUTH, json={"project": "shop", "environment": "qa", "command": ["build"]})
+    resp = client.post(
+        "/api/v1/runs", headers=AUTH, json={"project": "shop", "environment": "qa", "command": ["build"]}
+    )
     assert resp.status_code == 202, resp.text
     run = wait_finished(client, resp.json()["id"])
     assert run["status"] == "success" and run["exit_code"] == 0
@@ -97,7 +111,9 @@ def test_cancel_running_run(client, runner, tmp_path):
     for _ in range(200):  # wait until the container "started"
         if runner.specs:
             break
-        import time; time.sleep(0.02)
+        import time
+
+        time.sleep(0.02)
     assert client.post(f"/api/v1/runs/{run_id}/cancel", headers=AUTH).status_code == 202
     assert wait_finished(client, run_id)["status"] == "cancelled"
     assert client.post(f"/api/v1/runs/{run_id}/cancel", headers=AUTH).status_code == 409
@@ -119,7 +135,12 @@ def test_wrong_subdir_fails_cleanly(client, runner, tmp_path):
 
 def test_bad_command_and_unknown_environment(client, tmp_path):
     setup_env(client, str(make_repo(tmp_path)))
-    assert client.post("/api/v1/runs", headers=AUTH, json={"project": "shop", "environment": "qa", "command": ["rm", "-rf"]}).status_code == 422
+    assert (
+        client.post(
+            "/api/v1/runs", headers=AUTH, json={"project": "shop", "environment": "qa", "command": ["rm", "-rf"]}
+        ).status_code
+        == 422
+    )
     assert client.post("/api/v1/runs", headers=AUTH, json={"project": "shop", "environment": "prod"}).status_code == 404
     assert client.post("/api/v1/runs", headers=AUTH, json={"command": ["build"]}).status_code == 422
 
@@ -138,7 +159,9 @@ def test_cancel_after_dbt_finished_keeps_success(client, runner, tmp_path):
     for _ in range(200):
         if runner.specs:
             break
-        import time; time.sleep(0.02)
+        import time
+
+        time.sleep(0.02)
     client.post(f"/api/v1/runs/{run_id}/cancel", headers=AUTH)
     assert wait_finished(client, run_id)["status"] == "success"
     assert "already finished" in client.get(f"/api/v1/runs/{run_id}/logs?follow=false", headers=AUTH).text

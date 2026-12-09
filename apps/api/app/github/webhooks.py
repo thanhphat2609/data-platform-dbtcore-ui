@@ -10,6 +10,7 @@
 Pull requests from forks never run: their code would run with the environment's warehouse
 credentials.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -35,7 +36,7 @@ def verify_signature(secret: str, body: bytes, header: str | None) -> bool:
     if not secret or not header or not header.startswith("sha256="):
         return False
     expected = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    return hmac.compare_digest(expected, header[len("sha256="):])
+    return hmac.compare_digest(expected, header[len("sha256=") :])
 
 
 @dataclass
@@ -46,15 +47,20 @@ class Outcome:
 
 
 def _jobs_for(s: Session, host: str, repo: str, branch: str, flag) -> list[tuple[Job, Environment]]:  # noqa: ANN001
-    projects = [p.id for p in s.scalars(select(Project))
-                if host_of(p.git_url) == host and repo_path_of(p.git_url) == repo]
+    projects = [
+        p.id for p in s.scalars(select(Project)) if host_of(p.git_url) == host and repo_path_of(p.git_url) == repo
+    ]
     if not projects:
         return []
-    return [(job, env) for job, env in s.execute(
-        select(Job, Environment).join(Environment, Job.environment_id == Environment.id)
-        .where(Job.project_id.in_(projects), flag.is_(True), Environment.git_branch == branch)
-        .order_by(Job.name)
-    )]
+    return [
+        (job, env)
+        for job, env in s.execute(
+            select(Job, Environment)
+            .join(Environment, Job.environment_id == Environment.id)
+            .where(Job.project_id.in_(projects), flag.is_(True), Environment.git_branch == branch)
+            .order_by(Job.name)
+        )
+    ]
 
 
 def handle_pull_request(s: Session, payload: dict, host: str, new_id) -> Outcome:  # noqa: ANN001
@@ -73,12 +79,25 @@ def handle_pull_request(s: Session, payload: dict, host: str, new_id) -> Outcome
     repo = base_repo.lower()
     out = Outcome()
     for job, env in _jobs_for(s, host, repo, base, Job.run_on_pull_request):
-        out.superseded += s.scalars(select(Run.id).where(
-            Run.job_id == job.id, Run.pull_request == number,
-            Run.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]),
-        )).all()
-        run = new_run(s, new_id(), env, job.steps, "pull_request", job, sha=sha, pull_request=number,
-                      target_schema=f"{env.target_schema}_pr_{number}", github_repo=repo)
+        out.superseded += s.scalars(
+            select(Run.id).where(
+                Run.job_id == job.id,
+                Run.pull_request == number,
+                Run.status.in_([RunStatus.QUEUED, RunStatus.RUNNING]),
+            )
+        ).all()
+        run = new_run(
+            s,
+            new_id(),
+            env,
+            job.steps,
+            "pull_request",
+            job,
+            sha=sha,
+            pull_request=number,
+            target_schema=f"{env.target_schema}_pr_{number}",
+            github_repo=repo,
+        )
         out.created.append(run.id)
     s.commit()
     out.message = f"{len(out.created)} run(s) for pull request #{number}"
@@ -89,7 +108,7 @@ def handle_push(s: Session, payload: dict, host: str, new_id) -> Outcome:  # noq
     ref, sha = payload.get("ref", ""), payload.get("after", "")
     if not ref.startswith("refs/heads/") or payload.get("deleted") or sha in ("", ZERO_SHA):
         return Outcome(message="Ignored push (not a branch update)")
-    branch = ref[len("refs/heads/"):]
+    branch = ref[len("refs/heads/") :]
     repo = ((payload.get("repository") or {}).get("full_name") or "").lower()
     out = Outcome()
     for job, env in _jobs_for(s, host, repo, branch, Job.run_on_merge):

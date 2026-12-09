@@ -6,6 +6,7 @@ and stops at the first step that fails.
 Its output (git checkout + dbt) is appended to one log file, which is what the log endpoint
 follows, so a reader can reconnect at any time and replay from the start.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -24,8 +25,8 @@ from ..connections.adapters import get_adapter
 from ..connections.profiles import ProfileError, build_profiles, read_profile_name, write_profiles
 from ..connections.secrets import SecretBox, SecretsUnavailable
 from ..db.models import Connection, Environment, Project, Run
-from ..runner.base import Runner, RunSpec, RunStatus
 from ..git.access import AccessError, resolve_access
+from ..runner.base import Runner, RunSpec, RunStatus
 from .checkout import CheckoutError, Git
 
 log = logging.getLogger("dbtui.runs")
@@ -63,7 +64,8 @@ class RunManager:
             ids = list(s.scalars(select(Run.id).where(Run.status.in_(active))))
             if ids:
                 s.execute(
-                    update(Run).where(Run.id.in_(ids), Run.status.in_(active))
+                    update(Run)
+                    .where(Run.id.in_(ids), Run.status.in_(active))
                     .values(status=RunStatus.FAILED, error="Interrupted: the API restarted", finished_at=_now())
                 )
             return ids
@@ -254,8 +256,12 @@ class RunManager:
                 status = RunStatus.CANCELLED
                 break
             spec = RunSpec(
-                run_id=run_id, project_dir=str(project_dir), command=step,
-                image=image, profiles_dir=str(profiles_dir), env={**passthrough, **secret_env},
+                run_id=run_id,
+                project_dir=str(project_dir),
+                command=step,
+                image=image,
+                profiles_dir=str(profiles_dir),
+                env={**passthrough, **secret_env},
             )
             say(f"[dbtui] Step {number}/{len(steps)}: dbt {' '.join(step)} ({image})")
             exit_code, timed_out = await self._run_step(spec, deadline, say)
@@ -278,9 +284,7 @@ class RunManager:
 
         self._save_artifacts(run_id, project_dir)
         say(f"[dbtui] Finished: {status}")
-        await asyncio.to_thread(
-            self._set, run_id, status=status, exit_code=exit_code, error=error, finished_at=_now()
-        )
+        await asyncio.to_thread(self._set, run_id, status=status, exit_code=exit_code, error=error, finished_at=_now())
 
     async def _run_step(self, spec: RunSpec, deadline: float, say) -> tuple[int, bool]:  # noqa: ANN001
         """Run one dbt command in its own container. Returns (exit code, timed out)."""

@@ -3,6 +3,7 @@
 Runs on its own database (a SQLite file, or a fresh Postgres database named by
 DBTUI_TEST_MIGRATIONS_DATABASE_URL), never the shared test database.
 """
+
 import os
 
 from sqlalchemy import create_engine, inspect, text
@@ -17,11 +18,17 @@ def test_0002_upgrade_keeps_milestone_1_runs(tmp_path):
     migrate(url, "0001")
     engine = create_engine(url)
     with engine.begin() as c:
-        c.execute(text("INSERT INTO connections VALUES ('c1','wh','postgres','{}','', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"))
+        c.execute(
+            text("INSERT INTO connections VALUES ('c1','wh','postgres','{}','', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+        )
         c.execute(text("INSERT INTO projects VALUES ('p1','shop','https://example.com/r.git','', CURRENT_TIMESTAMP)"))
         c.execute(text("INSERT INTO environments VALUES ('e1','p1','qa','main','c1','s',4, CURRENT_TIMESTAMP)"))
-        c.execute(text("INSERT INTO runs (id, environment_id, command, status, trigger, git_branch, created_at) "
-                       "VALUES ('r1','e1','[\"build\"]','success','api','main', CURRENT_TIMESTAMP)"))
+        c.execute(
+            text(
+                "INSERT INTO runs (id, environment_id, command, status, trigger, git_branch, created_at) "
+                "VALUES ('r1','e1','[\"build\"]','success','api','main', CURRENT_TIMESTAMP)"
+            )
+        )
     try:
         migrate(url)
         with engine.connect() as c:

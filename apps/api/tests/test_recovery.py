@@ -21,6 +21,7 @@ def test_runs_left_running_by_a_crash_are_marked_failed(settings, tmp_path):
         assert run["error"] == "Interrupted: the API restarted"
         if settings.database_url:
             from sqlalchemy import create_engine, text
+
             e = create_engine(settings.sqlalchemy_url)
             with e.begin() as conn:
                 for t in ("runs", "environments", "projects", "connections"):

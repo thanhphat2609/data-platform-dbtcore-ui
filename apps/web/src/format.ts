@@ -33,10 +33,13 @@ export const stepsText = (steps: string[][]) => steps.map((s) => `dbt ${s.join("
 
 /** One dbt command per line; a leading "dbt" is optional. Quotes group words: --vars '{"a": 1}'. */
 export function parseSteps(text: string): string[][] {
-  return text.split("\n").map((line) => {
-    const words = [...line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
-    return words[0] === "dbt" ? words.slice(1) : words;
-  }).filter((words) => words.length > 0);
+  return text
+    .split("\n")
+    .map((line) => {
+      const words = [...line.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map((m) => m[1] ?? m[2] ?? m[3]);
+      return words[0] === "dbt" ? words.slice(1) : words;
+    })
+    .filter((words) => words.length > 0);
 }
 
 export const stepsToText = (steps: string[][]) =>
@@ -59,15 +62,25 @@ export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().tim
 export const isActive = (r: Pick<Run, "status">) => r.status === "queued" || r.status === "running";
 
 export const TRIGGER_LABEL: Record<string, string> = {
-  ui: "UI", api: "API", schedule: "Schedule", pull_request: "Pull request", merge: "Merge",
+  ui: "UI",
+  api: "API",
+  schedule: "Schedule",
+  pull_request: "Pull request",
+  merge: "Merge",
 };
 
 export const GIT_AUTH_LABEL: Record<string, string> = {
-  none: "Public", deploy_key: "Deploy key", token: "Access token", github_app: "GitHub App",
+  none: "Public",
+  deploy_key: "Deploy key",
+  token: "Access token",
+  github_app: "GitHub App",
 };
 
 /** Link to a run's pull request or commit on GitHub, when it came from there. */
-export function githubLink(run: { github_repo: string | null; pull_request: number | null; git_sha: string | null }, host = "github.com"): string | null {
+export function githubLink(
+  run: { github_repo: string | null; pull_request: number | null; git_sha: string | null },
+  host = "github.com",
+): string | null {
   if (!run.github_repo) return null;
   if (run.pull_request) return `https://${host}/${run.github_repo}/pull/${run.pull_request}`;
   return run.git_sha ? `https://${host}/${run.github_repo}/commit/${run.git_sha}` : null;

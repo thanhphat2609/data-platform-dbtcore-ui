@@ -1,4 +1,5 @@
 """Jobs, multi-step runs, the scheduler and API tokens."""
+
 from datetime import datetime, timedelta
 
 from app.jobs.schedule import as_utc
@@ -21,10 +22,14 @@ def tick(client, now: datetime) -> list[str]:
 
 # ---- steps ------------------------------------------------------------------------------------
 
+
 def test_steps_run_in_order_in_one_run(client, runner, tmp_path):
     ids = setup_env(client, str(make_repo(tmp_path)))
-    r = client.post("/api/v1/runs", headers=AUTH, json={
-        "environment_id": ids["environment"]["id"], "steps": [["seed"], ["build", "-s", "tag:daily"]]})
+    r = client.post(
+        "/api/v1/runs",
+        headers=AUTH,
+        json={"environment_id": ids["environment"]["id"], "steps": [["seed"], ["build", "-s", "tag:daily"]]},
+    )
     assert r.status_code == 202, r.text
     run = wait_finished(client, r.json()["id"])
     assert run["status"] == "success"
@@ -37,8 +42,9 @@ def test_steps_run_in_order_in_one_run(client, runner, tmp_path):
 def test_failed_step_stops_the_run(client, runner, tmp_path):
     runner.exit_codes = {"seed": 1}
     ids = setup_env(client, str(make_repo(tmp_path)))
-    r = client.post("/api/v1/runs", headers=AUTH, json={"environment_id": ids["environment"]["id"],
-                                                        "steps": [["seed"], ["build"]]})
+    r = client.post(
+        "/api/v1/runs", headers=AUTH, json={"environment_id": ids["environment"]["id"], "steps": [["seed"], ["build"]]}
+    )
     run = wait_finished(client, r.json()["id"])
     assert run["status"] == "failed" and run["error"] == "dbt seed exited with code 1 (step 1 of 2)"
     assert [s.command for s in runner.specs] == [["seed"]]
@@ -54,16 +60,19 @@ def test_packages_get_dbt_deps_first(client, runner, tmp_path):
 def test_run_request_must_name_one_target(client, tmp_path):
     ids = setup_env(client, str(make_repo(tmp_path)))
     env_id = ids["environment"]["id"]
-    for body in ({"environment_id": env_id, "project": "shop", "environment": "qa"},
-                 {"job_id": "x", "steps": [["build"]]},
-                 {"environment_id": env_id, "command": ["build"], "steps": [["build"]]},
-                 {"environment_id": env_id, "steps": []},
-                 {"environment_id": env_id, "command": []},
-                 {"environment_id": env_id, "steps": [["rm", "-rf"]]}):
+    for body in (
+        {"environment_id": env_id, "project": "shop", "environment": "qa"},
+        {"job_id": "x", "steps": [["build"]]},
+        {"environment_id": env_id, "command": ["build"], "steps": [["build"]]},
+        {"environment_id": env_id, "steps": []},
+        {"environment_id": env_id, "command": []},
+        {"environment_id": env_id, "steps": [["rm", "-rf"]]},
+    ):
         assert client.post("/api/v1/runs", headers=AUTH, json=body).status_code == 422, body
 
 
 # ---- jobs -------------------------------------------------------------------------------------
+
 
 def test_job_crud_and_schedule(client, tmp_path):
     ids = setup_env(client, str(make_repo(tmp_path)))
@@ -108,6 +117,7 @@ def test_run_a_job_by_id_or_name_and_delete_keeps_history(client, runner, tmp_pa
 
 # ---- scheduler --------------------------------------------------------------------------------
 
+
 def test_scheduler_starts_due_jobs_once(client, runner, tmp_path):
     ids = setup_env(client, str(make_repo(tmp_path)))
     job = _job(client, ids["environment"]["id"], schedule_cron="*/5 * * * *", schedule_enabled=True).json()
@@ -119,7 +129,9 @@ def test_scheduler_starts_due_jobs_once(client, runner, tmp_path):
     assert tick(client, planned + timedelta(seconds=20)) == []  # already claimed
     run = wait_finished(client, started[0])
     assert run["trigger"] == "schedule" and run["job_id"] == job["id"] and run["status"] == "success"
-    assert _ts(client.get(f"/api/v1/jobs/{job['id']}", headers=AUTH).json()["next_run_at"]) == planned + timedelta(minutes=5)
+    assert _ts(client.get(f"/api/v1/jobs/{job['id']}", headers=AUTH).json()["next_run_at"]) == planned + timedelta(
+        minutes=5
+    )
 
 
 def test_scheduler_skips_missed_ticks_and_overlaps(client, runner, tmp_path):
@@ -151,6 +163,7 @@ def test_disabled_schedule_never_fires(client, tmp_path):
 
 # ---- API tokens -------------------------------------------------------------------------------
 
+
 def test_api_tokens_create_use_revoke(client):
     r = client.post("/api/v1/tokens", headers=AUTH, json={"name": "airflow"})
     assert r.status_code == 201
@@ -179,7 +192,11 @@ def test_timestamps_always_carry_utc_offset(client, tmp_path):
     run = client.post("/api/v1/runs", headers=AUTH, json={"job_id": job["id"]}).json()
     wait_finished(client, run["id"])
     again = client.get(f"/api/v1/jobs/{job['id']}", headers=AUTH).json()
-    stamps = [again["created_at"], again["next_run_at"], again["last_run"]["created_at"],
-              client.get(f"/api/v1/runs/{run['id']}", headers=AUTH).json()["finished_at"]]
+    stamps = [
+        again["created_at"],
+        again["next_run_at"],
+        again["last_run"]["created_at"],
+        client.get(f"/api/v1/runs/{run['id']}", headers=AUTH).json()["finished_at"],
+    ]
     for value in stamps:
         assert datetime.fromisoformat(value.replace("Z", "+00:00")).utcoffset() == timedelta(0), value

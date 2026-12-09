@@ -4,6 +4,7 @@ Each field becomes an input in the UI. Secret fields are encrypted at rest, neve
 the API, and reach dbt through env_var() so their values are not written to disk.
 Only adapters listed here can be used; add one by describing its profile fields.
 """
+
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -40,15 +41,21 @@ _PG_LIKE = (
 
 ADAPTERS: dict[str, Adapter] = {
     "postgres": Adapter(
-        "postgres", "PostgreSQL", "ghcr.io/dbt-labs/dbt-postgres:1.9.latest",
+        "postgres",
+        "PostgreSQL",
+        "ghcr.io/dbt-labs/dbt-postgres:1.9.latest",
         _PG_LIKE + (Field("sslmode", "SSL mode", required=False, help="e.g. require, prefer, disable"),),
     ),
     "redshift": Adapter(
-        "redshift", "Amazon Redshift", "ghcr.io/dbt-labs/dbt-redshift:1.9.latest",
+        "redshift",
+        "Amazon Redshift",
+        "ghcr.io/dbt-labs/dbt-redshift:1.9.latest",
         tuple(Field(f.name, f.label, f.type, f.required, 5439 if f.name == "port" else f.default) for f in _PG_LIKE),
     ),
     "snowflake": Adapter(
-        "snowflake", "Snowflake", "ghcr.io/dbt-labs/dbt-snowflake:1.9.latest",
+        "snowflake",
+        "Snowflake",
+        "ghcr.io/dbt-labs/dbt-snowflake:1.9.latest",
         (
             Field("account", "Account", help="Account identifier, e.g. xy12345.eu-west-1"),
             Field("user", "User"),

@@ -7,9 +7,21 @@ Job          saved dbt steps for one environment, optionally on a cron schedule
 Run          one execution of dbt steps in one environment (from a job or ad hoc)
 ApiToken     an API token created in the UI (only its SHA-256 hash is stored)
 """
+
 from datetime import UTC, datetime
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, ForeignKey, Integer, String, Text, TypeDecorator, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    TypeDecorator,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 

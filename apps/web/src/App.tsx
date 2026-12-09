@@ -25,8 +25,14 @@ export default function App() {
             <div className="brand">data-platform</div>
             <ProjectSwitcher />
             {NAV.map(({ to, label, Icon, end }) => (
-              <NavLink key={to} to={to} end={end} className={({ isActive }) => `nav-item${isActive ? " nav-item--active" : ""}`}>
-                <Icon size={16} aria-hidden="true" />{label}
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                className={({ isActive }) => `nav-item${isActive ? " nav-item--active" : ""}`}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {label}
               </NavLink>
             ))}
           </nav>

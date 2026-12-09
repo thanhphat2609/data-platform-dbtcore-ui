@@ -3,9 +3,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 
-from .api import connections, github, jobs, projects, runs, tokens
+from .api import connections, environments, github, jobs, projects, runs, tokens
 from .auth import require_token
-from .config import Settings, settings as default_settings
+from .config import Settings
+from .config import settings as default_settings
 from .db.session import make_engine, migrate, session_factory
 from .github.checks import CheckReporter
 from .github.client import GitHubApp
@@ -26,8 +27,12 @@ def _configure_logging() -> None:
         logger.propagate = False
 
 
-def create_app(settings: Settings | None = None, runner: Runner | None = None, scheduler: bool = True,
-               github_app: GitHubApp | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    runner: Runner | None = None,
+    scheduler: bool = True,
+    github_app: GitHubApp | None = None,
+) -> FastAPI:
     st = settings or default_settings
     _configure_logging()
 
@@ -63,7 +68,7 @@ def create_app(settings: Settings | None = None, runner: Runner | None = None, s
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    for module in (connections, projects, jobs, runs, tokens):
+    for module in (connections, projects, environments, jobs, runs, tokens):
         app.include_router(module.router, dependencies=[Depends(require_token)])
     # Its status route takes a token; its webhook is verified by GitHub's signature instead.
     app.include_router(github.router)

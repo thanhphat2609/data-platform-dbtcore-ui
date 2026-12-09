@@ -1,4 +1,5 @@
 """Write the profiles.yml for one run from an environment and its connection."""
+
 from pathlib import Path
 
 import yaml
@@ -29,15 +30,20 @@ def secret_env_name(field: str) -> str:
 
 
 def build_profiles(
-    profile_name: str, target: str, adapter: Adapter, config: dict, secrets: dict[str, str],
-    schema: str, threads: int,
+    profile_name: str,
+    target: str,
+    adapter: Adapter,
+    config: dict,
+    secrets: dict[str, str],
+    schema: str,
+    threads: int,
 ) -> tuple[str, dict[str, str]]:
     """Return (profiles.yml text, env vars for the secrets). Secret values are not in the text."""
     output: dict[str, object] = {"type": adapter.type, **adapter.extra}
     for f in adapter.fields:
         if f.type == "secret":
             if f.name in secrets:
-                output[f.name] = "{{ env_var('%s') }}" % secret_env_name(f.name)
+                output[f.name] = "{{ env_var('" + secret_env_name(f.name) + "') }}"
         elif f.name in config:
             output[f.name] = config[f.name]
         elif f.default is not None:

@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 
 from ..db.models import Environment, Job, Project, Run
 from ..runner.base import RunStatus
-from ..runs.manager import RunManager
 from ..runs.create import check_steps, new_run
+from ..runs.manager import RunManager
 from .deps import get_manager, get_session, new_id, not_found, unprocessable
 
 router = APIRouter(prefix="/api/v1", tags=["runs"])
@@ -37,8 +37,12 @@ class RunIn(BaseModel):
 
     @model_validator(mode="after")
     def _one_target(self) -> "RunIn":
-        targets = [bool(self.environment_id), bool(self.project and self.environment),
-                   bool(self.job_id), bool(self.project and self.job)]
+        targets = [
+            bool(self.environment_id),
+            bool(self.project and self.environment),
+            bool(self.job_id),
+            bool(self.project and self.job),
+        ]
         if sum(targets) != 1:
             raise ValueError("Give one of: environment_id, project + environment, job_id, or project + job")
         if (self.job_id or self.job) and (self.command is not None or self.steps is not None):
@@ -83,13 +87,27 @@ def _query():  # noqa: ANN202
 
 def _out(run: Run, env: Environment, project: Project, job_name: str | None) -> RunOut:
     return RunOut(
-        id=run.id, status=RunStatus(run.status), project_id=project.id, project_name=project.name,
-        environment_id=env.id, environment_name=env.name, job_id=run.job_id, job_name=job_name,
-        command=run.command, steps=run.steps or [run.command], trigger=run.trigger,
-        git_branch=run.git_branch, git_sha=run.git_sha or run.requested_sha, pull_request=run.pull_request,
-        target_schema=run.target_schema or env.target_schema, github_repo=run.github_repo,
-        exit_code=run.exit_code, error=run.error,
-        created_at=run.created_at, started_at=run.started_at, finished_at=run.finished_at,
+        id=run.id,
+        status=RunStatus(run.status),
+        project_id=project.id,
+        project_name=project.name,
+        environment_id=env.id,
+        environment_name=env.name,
+        job_id=run.job_id,
+        job_name=job_name,
+        command=run.command,
+        steps=run.steps or [run.command],
+        trigger=run.trigger,
+        git_branch=run.git_branch,
+        git_sha=run.git_sha or run.requested_sha,
+        pull_request=run.pull_request,
+        target_schema=run.target_schema or env.target_schema,
+        github_repo=run.github_repo,
+        exit_code=run.exit_code,
+        error=run.error,
+        created_at=run.created_at,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
     )
 
 
@@ -118,9 +136,14 @@ async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depen
         with sessions() as s:
             job = None
             if body.job_id or body.job:
-                job = s.get(Job, body.job_id) if body.job_id else s.scalar(
-                    select(Job).join(Project, Job.project_id == Project.id)
-                    .where(Project.name == body.project, Job.name == body.job)
+                job = (
+                    s.get(Job, body.job_id)
+                    if body.job_id
+                    else s.scalar(
+                        select(Job)
+                        .join(Project, Job.project_id == Project.id)
+                        .where(Project.name == body.project, Job.name == body.job)
+                    )
                 )
                 if job is None:
                     raise not_found("Job")
@@ -129,7 +152,8 @@ async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depen
                 env = s.get(Environment, body.environment_id)
             else:
                 env = s.scalar(
-                    select(Environment).join(Project, Environment.project_id == Project.id)
+                    select(Environment)
+                    .join(Project, Environment.project_id == Project.id)
                     .where(Project.name == body.project, Environment.name == body.environment)
                 )
             if env is None:
@@ -144,9 +168,15 @@ async def trigger_run(body: RunIn, request: Request, manager: RunManager = Depen
 
 
 @router.get("/runs", response_model=list[RunOut])
-def list_runs(project_id: str | None = None, environment_id: str | None = None, job_id: str | None = None,
-              status: RunStatus | None = None, pull_request: int | None = None, limit: int = 50,
-              s: Session = Depends(get_session)) -> list[RunOut]:
+def list_runs(
+    project_id: str | None = None,
+    environment_id: str | None = None,
+    job_id: str | None = None,
+    status: RunStatus | None = None,
+    pull_request: int | None = None,
+    limit: int = 50,
+    s: Session = Depends(get_session),
+) -> list[RunOut]:
     q = _query().order_by(Run.created_at.desc()).limit(max(1, min(limit, 200)))
     if pull_request is not None:
         q = q.where(Run.pull_request == pull_request)
@@ -183,7 +213,9 @@ async def cancel_run(run_id: str, request: Request, manager: RunManager = Depend
 
 
 @router.get("/runs/{run_id}/logs")
-async def run_logs(run_id: str, request: Request, follow: bool = True, manager: RunManager = Depends(get_manager)):  # noqa: ANN201
+async def run_logs(  # noqa: ANN201
+    run_id: str, request: Request, follow: bool = True, manager: RunManager = Depends(get_manager)
+):
     """Server-Sent Events: one `data:` per log line (JSON string), then `event: end` with the status.
     With follow=false, the log so far as plain text."""
     sessions = request.app.state.sessions
@@ -206,5 +238,6 @@ async def run_logs(run_id: str, request: Request, follow: bool = True, manager: 
         final = await asyncio.to_thread(load)
         yield f"event: end\ndata: {json.dumps({'status': final.status})}\n\n"
 
-    return StreamingResponse(events(), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return StreamingResponse(
+        events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )

@@ -6,6 +6,7 @@ Two kinds of token are accepted:
 - tokens created in the UI (Settings → API tokens). Only their SHA-256 hash is stored; they
   can be revoked, and record when they were last used.
 """
+
 import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -38,16 +39,18 @@ def require_token(request: Request, cred: HTTPAuthorizationCredentials | None = 
                 return
         if presented.startswith(TOKEN_PREFIX) and _valid_stored_token(request, presented):
             return
-    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or missing API token",
-                        headers={"WWW-Authenticate": "Bearer"})
+    raise HTTPException(
+        status.HTTP_401_UNAUTHORIZED, "Invalid or missing API token", headers={"WWW-Authenticate": "Bearer"}
+    )
 
 
 def _valid_stored_token(request: Request, presented: str) -> bool:
     now = datetime.now(UTC)
     with request.app.state.sessions() as s:
         row = s.execute(
-            select(ApiToken.id, ApiToken.last_used_at)
-            .where(ApiToken.token_hash == hash_token(presented), ApiToken.revoked_at.is_(None))
+            select(ApiToken.id, ApiToken.last_used_at).where(
+                ApiToken.token_hash == hash_token(presented), ApiToken.revoked_at.is_(None)
+            )
         ).first()
         if row is None:
             return False

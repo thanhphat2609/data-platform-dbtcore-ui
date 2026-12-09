@@ -22,7 +22,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(KEY, id);
   }, []);
   const reload = useCallback(() => api.projects().then(setProjects, () => setProjects(null)), []);
-  useEffect(() => { void reload(); }, [reload]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
   // A remembered project that no longer exists falls back to all projects.
   const project = projects?.find((p) => p.id === projectId) ?? null;
   useEffect(() => {
@@ -45,10 +47,16 @@ export function ProjectSwitcher() {
   const { projects, projectId, setProjectId } = useProject();
   return (
     <div className="project-switcher">
-      <label className="field__label" htmlFor="project-switcher">Project</label>
+      <label className="field__label" htmlFor="project-switcher">
+        Project
+      </label>
       <select id="project-switcher" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
         <option value="">All projects</option>
-        {projects?.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        {projects?.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
       </select>
     </div>
   );

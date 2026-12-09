@@ -1,0 +1,203 @@
+/* KPIs, tables, cards and the run log. /* Colors, fonts and spacing come only from tokens.css. */
+*/
+/* KPIs */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.kpi {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+}
+.kpi span {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.kpi strong {
+  font:
+    600 20px var(--font-heading),
+    monospace;
+}
+
+/* Tables */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.table th {
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--color-muted-foreground);
+  background: var(--color-muted);
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+.table td {
+  padding: 10px 14px;
+  border-top: 1px solid var(--color-border);
+}
+.nowrap {
+  white-space: nowrap;
+}
+.truncate {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+.table tbody tr:hover {
+  background: var(--color-muted);
+}
+.table--inner {
+  border: 0;
+  border-radius: 0;
+  border-top: 1px solid var(--color-border);
+}
+.cell-actions {
+  text-align: right;
+  width: 1%;
+}
+.pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--color-muted);
+  font:
+    500 12px var(--font-heading),
+    monospace;
+}
+
+/* Cards */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+}
+.card {
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+.cards .card {
+  margin-bottom: 0;
+}
+.card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.card__header p {
+  margin-top: 2px;
+}
+.card__body {
+  padding: 0 16px 16px;
+}
+.card__body .panel {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kv {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0;
+}
+.kv div {
+  display: contents;
+}
+.kv dt {
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+.kv dd {
+  margin: 0;
+}
+.secret {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--status-success);
+  font-size: 12px;
+}
+
+/* Run detail */
+.meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.meta dt {
+  font-size: 12px;
+  color: var(--color-muted-foreground);
+}
+.meta dd {
+  margin: 2px 0 0;
+}
+.meta__wide {
+  grid-column: 1 / -1;
+}
+.log-toolbar {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+.log {
+  background: var(--log-background);
+  color: var(--log-foreground);
+  border-radius: 8px;
+  padding: 12px 14px;
+  height: 60vh;
+  overflow: auto;
+  font:
+    12.5px/1.55 var(--font-heading),
+    ui-monospace,
+    monospace;
+}
+.log-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.log-line--platform {
+  color: var(--log-platform);
+}
+.ansi-red {
+  color: var(--ansi-red);
+}
+.ansi-green {
+  color: var(--ansi-green);
+}
+.ansi-yellow {
+  color: var(--ansi-yellow);
+}
+.ansi-blue {
+  color: var(--ansi-blue);
+}
+.ansi-cyan {
+  color: var(--ansi-cyan);
+}
+.ansi-dim {
+  color: var(--ansi-dim);
+}

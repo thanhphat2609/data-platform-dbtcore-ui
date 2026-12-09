@@ -5,60 +5,163 @@ export type Trigger = "api" | "ui" | "schedule" | "pull_request" | "merge";
 export type GitAuth = "none" | "deploy_key" | "token" | "github_app";
 
 export interface Run {
-  id: string; status: RunStatus; project_id: string; project_name: string;
-  environment_id: string; environment_name: string; job_id: string | null; job_name: string | null;
-  command: string[]; steps: string[][]; trigger: Trigger;
-  git_branch: string; git_sha: string | null; exit_code: number | null; error: string | null;
-  pull_request: number | null; target_schema: string; github_repo: string | null;
-  created_at: string; started_at: string | null; finished_at: string | null;
+  id: string;
+  status: RunStatus;
+  project_id: string;
+  project_name: string;
+  environment_id: string;
+  environment_name: string;
+  job_id: string | null;
+  job_name: string | null;
+  command: string[];
+  steps: string[][];
+  trigger: Trigger;
+  git_branch: string;
+  git_sha: string | null;
+  exit_code: number | null;
+  error: string | null;
+  pull_request: number | null;
+  target_schema: string;
+  github_repo: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
 }
 export interface Environment {
-  id: string; project_id: string; name: string; git_branch: string; connection_id: string;
-  connection_name: string; target_schema: string; threads: number;
+  id: string;
+  project_id: string;
+  name: string;
+  git_branch: string;
+  connection_id: string;
+  connection_name: string;
+  target_schema: string;
+  threads: number;
 }
 export interface Project {
-  id: string; name: string; git_url: string; subdir: string; created_at: string; environments: Environment[];
-  git_auth: GitAuth; git_public_key: string | null; git_credentials_set: boolean; github_repo: string | null;
+  id: string;
+  name: string;
+  git_url: string;
+  subdir: string;
+  created_at: string;
+  environments: Environment[];
+  git_auth: GitAuth;
+  git_public_key: string | null;
+  git_credentials_set: boolean;
+  github_repo: string | null;
 }
 export interface ProjectInput {
-  name: string; git_url: string; subdir: string; git_auth: GitAuth; git_token?: string; git_username?: string;
+  name: string;
+  git_url: string;
+  subdir: string;
+  git_auth: GitAuth;
+  git_token?: string;
+  git_username?: string;
 }
 export interface ProjectPatch {
-  git_url?: string; subdir?: string; git_auth?: GitAuth; git_token?: string; git_username?: string;
+  git_url?: string;
+  subdir?: string;
+  git_auth?: GitAuth;
+  git_token?: string;
+  git_username?: string;
   regenerate_deploy_key?: boolean;
 }
-export interface AccessCheck { ok: boolean; message: string; default_branch: string | null; branches: string[]; missing_branches: string[] }
-export interface GitHubStatus {
-  configured: boolean; app_id: string | null; host: string; webhook_secret_set: boolean; webhook_url: string | null;
-  public_url_set: boolean; app_name: string | null; app_url: string | null; error: string | null;
+export interface AccessCheck {
+  ok: boolean;
+  message: string;
+  default_branch: string | null;
+  branches: string[];
+  missing_branches: string[];
 }
-export interface AdapterField { name: string; label: string; type: "string" | "integer" | "secret"; required: boolean; default: string | number | null; help: string }
-export interface Adapter { type: string; label: string; fields: AdapterField[]; schema_field: string }
+export interface GitHubStatus {
+  configured: boolean;
+  app_id: string | null;
+  host: string;
+  webhook_secret_set: boolean;
+  webhook_url: string | null;
+  public_url_set: boolean;
+  app_name: string | null;
+  app_url: string | null;
+  error: string | null;
+}
+export interface AdapterField {
+  name: string;
+  label: string;
+  type: "string" | "integer" | "secret";
+  required: boolean;
+  default: string | number | null;
+  help: string;
+}
+export interface Adapter {
+  type: string;
+  label: string;
+  fields: AdapterField[];
+  schema_field: string;
+}
 export interface Connection {
-  id: string; name: string; adapter: string; config: Record<string, string | number>;
-  secrets_set: string[]; created_at: string; updated_at: string;
+  id: string;
+  name: string;
+  adapter: string;
+  config: Record<string, string | number>;
+  secrets_set: string[];
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Job {
-  id: string; name: string; project_id: string; project_name: string; environment_id: string; environment_name: string;
-  steps: string[][]; schedule_cron: string | null; schedule_timezone: string; schedule_enabled: boolean;
-  next_run_at: string | null; created_at: string; updated_at: string;
-  run_on_pull_request: boolean; run_on_merge: boolean; git_branch: string;
-  last_run: { id: string; status: RunStatus; created_at: string; started_at: string | null; finished_at: string | null } | null;
+  id: string;
+  name: string;
+  project_id: string;
+  project_name: string;
+  environment_id: string;
+  environment_name: string;
+  steps: string[][];
+  schedule_cron: string | null;
+  schedule_timezone: string;
+  schedule_enabled: boolean;
+  next_run_at: string | null;
+  created_at: string;
+  updated_at: string;
+  run_on_pull_request: boolean;
+  run_on_merge: boolean;
+  git_branch: string;
+  last_run: {
+    id: string;
+    status: RunStatus;
+    created_at: string;
+    started_at: string | null;
+    finished_at: string | null;
+  } | null;
 }
 export interface JobInput {
-  name: string; environment_id: string; steps: string[][];
-  schedule_cron: string | null; schedule_timezone: string; schedule_enabled: boolean;
-  run_on_pull_request: boolean; run_on_merge: boolean;
+  name: string;
+  environment_id: string;
+  steps: string[][];
+  schedule_cron: string | null;
+  schedule_timezone: string;
+  schedule_enabled: boolean;
+  run_on_pull_request: boolean;
+  run_on_merge: boolean;
 }
-export interface ApiToken { id: string; name: string; prefix: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
+export interface ApiToken {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+}
 
 const TOKEN_KEY = "dbtui.apiToken";
 export const getToken = (): string => localStorage.getItem(TOKEN_KEY) ?? import.meta.env.VITE_DEV_API_TOKEN ?? "";
 export const setToken = (token: string): void => localStorage.setItem(TOKEN_KEY, token);
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -72,7 +175,9 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     try {
       const data = await res.json();
       detail = typeof data.detail === "string" ? data.detail : (data.detail?.[0]?.msg ?? detail);
-    } catch { /* not JSON */ }
+    } catch {
+      /* not JSON */
+    }
     if (res.status === 401) detail = "Missing or invalid API token. Set it in Settings.";
     throw new ApiError(res.status, detail);
   }
@@ -100,9 +205,11 @@ export const api = {
   connections: () => request<Connection[]>("GET", "/connections"),
   createConnection: (body: { name: string; adapter: string; values: Record<string, string> }) =>
     request<Connection>("POST", "/connections", body),
-  updateConnection: (id: string, values: Record<string, string>) => request<Connection>("PATCH", `/connections/${id}`, { values }),
+  updateConnection: (id: string, values: Record<string, string>) =>
+    request<Connection>("PATCH", `/connections/${id}`, { values }),
   deleteConnection: (id: string) => request<void>("DELETE", `/connections/${id}`),
-  jobs: (projectId = "") => request<Job[]>("GET", `/jobs${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`),
+  jobs: (projectId = "") =>
+    request<Job[]>("GET", `/jobs${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`),
   createJob: (body: JobInput) => request<Job>("POST", "/jobs", body),
   updateJob: (id: string, body: Partial<JobInput>) => request<Job>("PATCH", `/jobs/${id}`, body),
   deleteJob: (id: string) => request<void>("DELETE", `/jobs/${id}`),
@@ -112,7 +219,11 @@ export const api = {
 };
 
 /** Follow a run's log (Server-Sent Events over fetch, so the token can be sent as a header). */
-export async function followLogs(runId: string, onLine: (line: string) => void, signal: AbortSignal): Promise<RunStatus | null> {
+export async function followLogs(
+  runId: string,
+  onLine: (line: string) => void,
+  signal: AbortSignal,
+): Promise<RunStatus | null> {
   const res = await fetch(`/api/v1/runs/${runId}/logs`, { headers: { Authorization: `Bearer ${getToken()}` }, signal });
   if (!res.ok || !res.body) throw new ApiError(res.status, "Could not open the log stream");
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
@@ -127,7 +238,10 @@ export async function followLogs(runId: string, onLine: (line: string) => void, 
       const event = buffer.slice(0, sep);
       buffer = buffer.slice(sep + 2);
       const isEnd = event.startsWith("event: end");
-      const data = event.split("\n").find((l) => l.startsWith("data: "))?.slice(6);
+      const data = event
+        .split("\n")
+        .find((l) => l.startsWith("data: "))
+        ?.slice(6);
       if (data === undefined) continue;
       if (isEnd) final = (JSON.parse(data) as { status: RunStatus }).status;
       else onLine(JSON.parse(data) as string);

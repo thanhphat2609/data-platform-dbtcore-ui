@@ -4,6 +4,7 @@ Configured with DBTUI_GITHUB_APP_ID and a private key (DBTUI_GITHUB_APP_PRIVATE_
 DBTUI_GITHUB_APP_PRIVATE_KEY_FILE). Works with GitHub Enterprise Server through
 DBTUI_GITHUB_API_URL. Tokens and keys are never logged.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -137,5 +138,6 @@ class GitHubApp:
         return int(data["id"])
 
     async def update_check_run(self, repo: str, check_run_id: int, body: dict) -> None:
-        await self._request("PATCH", f"/repos/{repo}/check-runs/{check_run_id}",
-                            await self.installation_token(repo), body)
+        await self._request(
+            "PATCH", f"/repos/{repo}/check-runs/{check_run_id}", await self.installation_token(repo), body
+        )

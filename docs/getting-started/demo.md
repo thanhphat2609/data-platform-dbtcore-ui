@@ -8,6 +8,8 @@ A tour of everything the project does, on the sample warehouse and the sample db
 make up    # sample warehouse (Postgres on :5433)
 ```
 
+If it says Docker is missing, see [Docker is missing](codespaces.md#docker-is-missing).
+
 ```bash
 make api   # API on :8000, in its own terminal
 ```

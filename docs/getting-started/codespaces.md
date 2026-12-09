@@ -1,7 +1,7 @@
 # Develop in Codespaces
 
 1. On GitHub: **Code → Codespaces → Create codespace on main**.
-2. `.devcontainer/` builds a Python 3.13 + Node 22 container with Docker-in-Docker, then runs `infrastructure/non-prod/scripts/post-create.sh`, which installs dependencies and starts the sample warehouse. The app database is a SQLite file, so there is no database service to run.
+2. `.devcontainer/` builds a Python 3.13 + Node 22 container with Docker-in-Docker, then runs `infrastructure/non-prod/scripts/post-create.sh`, which installs dependencies and starts the sample warehouse. The app database is a SQLite file, so there is no database service to run. If `make up` says Docker is missing, see [Docker is missing](#docker-is-missing).
 3. In two terminals:
 
 ```bash
@@ -92,6 +92,20 @@ To push from the Studio, the project's repository access needs write rights (see
 ## Private repositories and GitHub
 
 A project can clone a private repository with a deploy key (generated on the Projects page), an access token, or the GitHub App, and jobs can run on pull requests and merges. Setup and the security notes: [GitHub](../infrastructure/github.md). To try triggers without exposing your codespace, replay a webhook delivery from GitHub, or post a signed payload to `/api/v1/github/webhook` yourself (see `apps/api/tests/test_github.py` for the shape).
+
+## Docker is missing
+
+`make up` (and the setup script) first run `infrastructure/non-prod/scripts/check-docker.sh`. If it says **Docker is not installed here**, or you see `docker: command not found`, the codespace was not built from `.devcontainer/devcontainer.json`, which installs Docker. Usually the build failed and Codespaces opened a *recovery* container (a plain container without our tools) instead.
+
+1. Press Ctrl+Shift+P (Cmd+Shift+P on a Mac) and run **Codespaces: View Creation Log**. A line about recovery mode, or an error while installing a feature, confirms it.
+2. Run **Codespaces: Full Rebuild Container**. It takes a few minutes; the setup script runs again at the end.
+3. Check: `docker info` answers, and `make up` starts the warehouse.
+
+If the rebuild fails again, the creation log says which step. To start clean, delete the codespace and create a new one on `main`.
+
+If Docker is installed but **its daemon is not answering**, it is usually still starting (the check waits a minute). Otherwise run `sudo /usr/local/share/docker-init.sh`, or rebuild as above.
+
+Without Docker you can still run `make api`, `make web`, `make test` and use the UI; dbt runs, Studio previews and the sample warehouse need it.
 
 ## Refresh the screenshots
 

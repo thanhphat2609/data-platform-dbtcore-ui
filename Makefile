@@ -13,9 +13,11 @@ lint: ## structure (line and file length), ruff, prettier: what CI checks
 format: ## apply ruff format and prettier
 	cd apps/api && .venv/bin/ruff check --fix . ../../scripts && .venv/bin/ruff format . ../../scripts
 	cd apps/web && npm run format
-up:   ## start non-prod backing services
+up:   ## start non-prod backing services (checks Docker first)
+	@bash infrastructure/non-prod/scripts/check-docker.sh
 	docker compose -f infrastructure/non-prod/docker-compose.yml up -d
 down:
+	@bash infrastructure/non-prod/scripts/check-docker.sh
 	docker compose -f infrastructure/non-prod/docker-compose.yml down
 demo: ## load the demo (sample warehouse, project, jobs, people, a run) into the running API: see docs
 	python3 scripts/demo_data.py

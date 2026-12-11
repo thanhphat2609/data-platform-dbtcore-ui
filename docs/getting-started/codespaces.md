@@ -1,7 +1,7 @@
 # Develop in Codespaces
 
 1. On GitHub: **Code → Codespaces → Create codespace on main**.
-2. `.devcontainer/` builds a Python 3.13 + Node 22 container with Docker-in-Docker, then runs `infrastructure/non-prod/scripts/post-create.sh`, which installs dependencies and starts the sample warehouse. The app database is a SQLite file, so there is no database service to run. If `make up` says Docker is missing, see [Docker is missing](#docker-is-missing).
+2. `.devcontainer/` builds a Python 3.13 + Node 22 container with Docker-in-Docker and the GitHub CLI (`gh`, signed in as you), then runs `infrastructure/non-prod/scripts/post-create.sh`, which installs dependencies and starts the sample warehouse. The app database is a SQLite file, so there is no database service to run. If `make up` says Docker is missing, see [Docker is missing](#docker-is-missing).
 3. In two terminals:
 
 ```bash
@@ -95,7 +95,7 @@ A project can clone a private repository with a deploy key (generated on the Pro
 
 ## Docker is missing
 
-`make up` (and the setup script) first run `infrastructure/non-prod/scripts/check-docker.sh`. If it says **Docker is not installed here**, or you see `docker: command not found`, the codespace was not built from `.devcontainer/devcontainer.json`, which installs Docker. Usually the build failed and Codespaces opened a *recovery* container (a plain container without our tools) instead.
+`make up` (and the setup script) first run `infrastructure/non-prod/scripts/check-docker.sh`. If it says **Docker is not installed here**, or you see `docker: command not found` (often with `gh: command not found` too), the codespace was not built from `.devcontainer/devcontainer.json`, which installs Docker. Usually the build failed and Codespaces opened a *recovery* container (a plain container without our tools) instead.
 
 1. Press Ctrl+Shift+P (Cmd+Shift+P on a Mac) and run **Codespaces: View Creation Log**. A line about recovery mode, or an error while installing a feature, confirms it.
 2. Run **Codespaces: Full Rebuild Container**. It takes a few minutes; the setup script runs again at the end.

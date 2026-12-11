@@ -114,22 +114,29 @@ export interface GitHubStatus {
 export interface AdapterField {
   name: string;
   label: string;
-  type: "string" | "integer" | "secret";
+  type: "string" | "integer" | "boolean" | "secret";
   required: boolean;
-  default: string | number | null;
+  default: string | number | boolean | null;
   help: string;
+  placeholder: string;
+  choices: [string, string][];
+  /** Shown only while another field has one of these values: [field, values]. */
+  show_if: [string, string[]] | null;
+  advanced: boolean;
+  multiline: boolean;
 }
 export interface Adapter {
   type: string;
   label: string;
   fields: AdapterField[];
   schema_field: string;
+  schema_label: string;
 }
 export interface Connection {
   id: string;
   name: string;
   adapter: string;
-  config: Record<string, string | number>;
+  config: Record<string, string | number | boolean>;
   secrets_set: string[];
   created_at: string;
   updated_at: string;

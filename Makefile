@@ -1,4 +1,4 @@
-.PHONY: api web test lint format up down demo screenshots
+.PHONY: api web test lint format up down demo screenshots dbt-images
 api:  ## run the API with reload on :8000 (watches app/ only, not the run workspaces in data/)
 	cd apps/api && .venv/bin/uvicorn app.main:app --reload --reload-dir app --port 8000
 web:  ## run the web app on :5173
@@ -21,6 +21,9 @@ down:
 	docker compose -f infrastructure/non-prod/docker-compose.yml down
 demo: ## load the demo (sample warehouse, project, jobs, people, a run) into the running API: see docs
 	python3 scripts/demo_data.py
+
+dbt-images: ## build the MySQL and SQL Server dbt images (needs Docker)
+	bash infrastructure/dbt-images/build.sh
 
 screenshots: ## refresh docs/images/ui-*.png (needs the API running with sample data)
 	cd apps/web && npm run screenshots

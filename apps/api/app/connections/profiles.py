@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-from .adapters import Adapter
+from .adapters import Adapter, visible
 
 SECRET_ENV_PREFIX = "DBTUI_SECRET_"
 
@@ -40,10 +40,15 @@ def build_profiles(
 ) -> tuple[str, dict[str, str]]:
     """Return (profiles.yml text, env vars for the secrets). Secret values are not in the text."""
     output: dict[str, object] = {"type": adapter.type, **adapter.extra}
+    entered = {**config, **secrets}
     for f in adapter.fields:
+        if not f.in_profile or not visible(adapter, f, entered):
+            continue
         if f.type == "secret":
             if f.name in secrets:
-                output[f.name] = "{{ env_var('" + secret_env_name(f.name) + "') }}"
+                ref = "env_var('" + secret_env_name(f.name) + "')"
+                # a JSON secret (BigQuery's key) must reach dbt as a mapping, not as a string
+                output[f.name] = "{{ fromjson(" + ref + ") }}" if f.format == "json" else "{{ " + ref + " }}"
         elif f.name in config:
             output[f.name] = config[f.name]
         elif f.default is not None:

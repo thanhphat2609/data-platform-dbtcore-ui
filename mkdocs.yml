@@ -32,9 +32,11 @@ nav:
       - Non-prod (Codespaces): infrastructure/non-prod.md
       - Prod (VM): infrastructure/prod-vm.md
       - Deploy from GitHub (Azure): infrastructure/deploy.md
+      - dbt images: infrastructure/dbt-images.md
       - GitHub: infrastructure/github.md
   - Operations:
       - Run in production: operations/production.md
+      - Connections and environments: operations/connections.md
   - Design:
       - Design system: design/design-system.md
   - Decisions:

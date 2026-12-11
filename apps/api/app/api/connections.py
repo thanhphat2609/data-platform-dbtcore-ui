@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..config import Settings
-from ..connections.adapters import ADAPTERS, get_adapter, missing_required, split_values
+from ..connections.adapters import ADAPTERS, get_adapter, missing_required, prune_hidden, split_values
 from ..connections.secrets import SecretBox, SecretsUnavailable
 from ..db.models import Connection, Environment, utcnow
 from ..validation import check_project_name
@@ -21,8 +21,13 @@ class FieldOut(BaseModel):
     label: str
     type: str
     required: bool
-    default: str | int | None
+    default: str | int | bool | None
     help: str
+    placeholder: str
+    choices: list[tuple[str, str]]  # (value, label): shown as a list
+    show_if: tuple[str, list[str]] | None  # (other field, its values): shown only then
+    advanced: bool  # under "More options"
+    multiline: bool
 
 
 class AdapterOut(BaseModel):
@@ -30,18 +35,19 @@ class AdapterOut(BaseModel):
     label: str
     fields: list[FieldOut]
     schema_field: str
+    schema_label: str  # what an environment calls its target schema (BigQuery: Dataset)
 
 
 class ConnectionIn(BaseModel):
     name: str
     adapter: str
-    values: dict[str, str | int | None] = {}
+    values: dict[str, str | int | bool | None] = {}
 
 
 class ConnectionPatch(BaseModel):
     name: str | None = None
     # Only the fields sent change. A secret that is not sent keeps its stored value.
-    values: dict[str, str | int | None] = {}
+    values: dict[str, str | int | bool | None] = {}
 
 
 class ConnectionOut(BaseModel):
@@ -70,11 +76,18 @@ def _out(conn: Connection, box: SecretBox) -> ConnectionOut:
     )
 
 
+_FIELD_KEYS = tuple(FieldOut.model_fields)
+
+
 @router.get("/adapters", response_model=list[AdapterOut])
 def list_adapters() -> list[AdapterOut]:
     return [
         AdapterOut(
-            type=a.type, label=a.label, schema_field=a.schema_field, fields=[FieldOut(**f.__dict__) for f in a.fields]
+            type=a.type,
+            label=a.label,
+            schema_field=a.schema_field,
+            schema_label=a.schema_label,
+            fields=[FieldOut(**{k: getattr(f, k) for k in _FIELD_KEYS}) for f in a.fields],
         )
         for a in ADAPTERS.values()
     ]
@@ -93,7 +106,7 @@ def create_connection(
     try:
         check_project_name(body.name)
         adapter = get_adapter(body.adapter)
-        config, secrets = split_values(adapter, body.values)
+        config, secrets = prune_hidden(adapter, *split_values(adapter, body.values))
         missing = missing_required(adapter, config, secrets)
         if missing:
             raise ValueError(f"Missing: {', '.join(missing)}")
@@ -127,6 +140,7 @@ def update_connection(
         config = {k: v for k, v in conn.config.items() if k not in cleared} | config_upd
         # Secrets: a value replaces; an empty value is ignored (never clears by accident).
         secrets = box.decrypt(conn.secrets_encrypted) | secrets_upd
+        config, secrets = prune_hidden(adapter, config, secrets)  # e.g. the old password after a switch to a key
         missing = missing_required(adapter, config, secrets)
         if missing:
             raise ValueError(f"Missing: {', '.join(missing)}")

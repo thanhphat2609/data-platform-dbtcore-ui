@@ -17,6 +17,8 @@ compose=(docker compose --env-file .env)
 echo "Building images for $sha..."
 docker build $no_cache --pull -t "$API_IMAGE" "$root/apps/api"
 docker build $no_cache --pull -t "$WEB_IMAGE" "$root/apps/web"
+# dbt images for MySQL and SQL Server (dbt-labs publishes none); cached layers make this quick after the first deploy.
+bash "$root/infrastructure/dbt-images/build.sh"
 
 "${compose[@]}" config -q
 echo "Starting..."

@@ -84,9 +84,9 @@ export const api = {
   deleteEnvironment: (id: string) => request<void>("DELETE", `/environments/${id}`),
   adapters: () => request<Adapter[]>("GET", "/adapters"),
   connections: () => request<Connection[]>("GET", "/connections"),
-  createConnection: (body: { name: string; adapter: string; values: Record<string, string> }) =>
+  createConnection: (body: { name: string; adapter: string; values: Record<string, string | boolean> }) =>
     request<Connection>("POST", "/connections", body),
-  updateConnection: (id: string, values: Record<string, string>) =>
+  updateConnection: (id: string, values: Record<string, string | boolean>) =>
     request<Connection>("PATCH", `/connections/${id}`, { values }),
   deleteConnection: (id: string) => request<void>("DELETE", `/connections/${id}`),
   jobs: (projectId = "") =>

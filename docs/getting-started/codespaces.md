@@ -97,6 +97,8 @@ A project can clone a private repository with a deploy key (generated on the Pro
 
 `make up` (and the setup script) first run `infrastructure/non-prod/scripts/check-docker.sh`. If it says **Docker is not installed here**, or you see `docker: command not found` (often with `gh: command not found` too), the codespace was not built from `.devcontainer/devcontainer.json`, which installs Docker. Usually the build failed and Codespaces opened a *recovery* container (a plain container without our tools) instead.
 
+The log line that tells you why is usually the first error, for example `ENOENT ... .devcontainer/Dockerfile` (the config names a file that is not in the repository). CI now catches that one: `scripts/check_structure.py` fails when `devcontainer.json` names a missing Dockerfile. Edit `.devcontainer/devcontainer.json` by hand, and keep `"image"` unless you add the Dockerfile in the same commit.
+
 1. Press Ctrl+Shift+P (Cmd+Shift+P on a Mac) and run **Codespaces: View Creation Log**. A line about recovery mode, or an error while installing a feature, confirms it.
 2. Run **Codespaces: Full Rebuild Container**. It takes a few minutes; the setup script runs again at the end.
 3. Check: `docker info` answers, and `make up` starts the warehouse.

@@ -263,3 +263,14 @@ fieldset.field > legend {
   padding: 0;
   margin-bottom: 4px;
 }
+
+/* Connection test: dbt's output under the button, short enough to sit in a card */
+.connection-test {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.connection-test__output {
+  height: auto;
+  max-height: 240px;
+}

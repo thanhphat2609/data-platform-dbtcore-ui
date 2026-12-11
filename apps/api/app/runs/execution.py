@@ -18,6 +18,7 @@ from ..connections.secrets import SecretBox, SecretsUnavailable
 from ..db.models import Connection, Environment, Project, Run
 from ..git.access import AccessError, resolve_access
 from ..runner.base import Runner, RunSpec
+from ..runner.hints import missing_image_hint
 from .checkout import CheckoutError, Git
 
 PACKAGE_FILES = ("packages.yml", "dependencies.yml")
@@ -102,6 +103,8 @@ async def run_container(
     async def pump() -> None:
         async for line in runner.logs(spec.run_id):
             say(line)
+            if hint := missing_image_hint(line, spec.image):
+                say(hint)
 
     await runner.start(spec)
     # Output is drained in its own task until the process ends, even after a timeout:

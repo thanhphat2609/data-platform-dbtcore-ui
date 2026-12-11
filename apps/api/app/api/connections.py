@@ -1,6 +1,7 @@
+import asyncio
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -9,9 +10,10 @@ from sqlalchemy.orm import Session
 from ..config import Settings
 from ..connections.adapters import ADAPTERS, get_adapter, missing_required, prune_hidden, split_values
 from ..connections.secrets import SecretBox, SecretsUnavailable
+from ..connections.tester import ConnectionTester
 from ..db.models import Connection, Environment, utcnow
 from ..validation import check_project_name
-from .deps import get_session, get_settings, new_id, not_found, unprocessable
+from .deps import get_session, get_settings, get_tester, new_id, not_found, unprocessable
 
 router = APIRouter(prefix="/api/v1", tags=["connections"])
 
@@ -168,3 +170,32 @@ def delete_connection(conn_id: str, s: Session = Depends(get_session)) -> Respon
     s.delete(conn)
     s.commit()
     return Response(status_code=204)
+
+
+class ConnectionTestOut(BaseModel):
+    ok: bool
+    output: list[str]
+    hint: str | None
+
+
+@router.post("/connections/{conn_id}/test", response_model=ConnectionTestOut)
+async def test_connection(
+    conn_id: str, request: Request, tester: ConnectionTester = Depends(get_tester)
+) -> ConnectionTestOut:
+    """Run ``dbt debug --connection`` with this connection's stored credentials. Admin only (it uses them)."""
+
+    def load() -> Connection | None:
+        with request.app.state.sessions() as s:
+            conn = s.get(Connection, conn_id)
+            if conn is not None:
+                s.expunge(conn)
+            return conn
+
+    conn = await asyncio.to_thread(load)
+    if conn is None:
+        raise not_found("Connection")
+    try:
+        result = await tester.test(conn)
+    except SecretsUnavailable as exc:
+        raise unprocessable(ValueError(str(exc))) from None
+    return ConnectionTestOut(ok=result.ok, output=result.output, hint=result.hint)

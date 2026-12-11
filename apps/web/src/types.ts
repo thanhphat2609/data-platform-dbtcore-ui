@@ -132,6 +132,11 @@ export interface Adapter {
   schema_field: string;
   schema_label: string;
 }
+export interface ConnectionTestResult {
+  ok: boolean;
+  output: string[];
+  hint: string | null;
+}
 export interface Connection {
   id: string;
   name: string;

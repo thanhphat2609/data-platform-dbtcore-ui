@@ -30,6 +30,7 @@ from .auth import require_auth
 from .config import Settings
 from .config import settings as default_settings
 from .connections.secrets import SecretBox
+from .connections.tester import ConnectionTester
 from .db.session import make_engine, migrate, session_factory
 from .github.checks import CheckReporter
 from .github.client import GitHubApp
@@ -82,6 +83,7 @@ def create_app(
         )  # fmt: skip
         run_with = runner or DockerRunner(options)
         app.state.github = github_app or GitHubApp(st)
+        app.state.connection_tester = ConnectionTester(st, run_with)
         app.state.manager = RunManager(st, run_with, app.state.sessions, github=app.state.github)
         app.state.studio = Studio(st, run_with, github=app.state.github)
         app.state.terminal = Terminal(st.logs_path, app.state.sessions, app.state.studio.dbt, st.studio_timeout_seconds)

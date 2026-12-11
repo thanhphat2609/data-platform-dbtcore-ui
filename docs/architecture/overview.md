@@ -5,6 +5,7 @@ flowchart LR
   user([Browser]) --> caddy["Caddy<br/>HTTPS and routing<br/>(prod only)"]
   ci(["CI, Airflow, scripts"]) -->|"POST /api/v1/runs<br/>Bearer API token"| caddy
   gh([GitHub]) -->|"webhooks: pull_request, push<br/>signed with the webhook secret"| caddy
+  actions(["GitHub Actions<br/>Deploy after CI passes on main"]) -.->|"SSH: copy sources, build images on the VM,<br/>start the stack, check /ready"| caddy
   prom(["Prometheus"]) -->|"GET /api/v1/metrics<br/>Bearer API token"| caddy
   caddy --> web["web<br/>React + Vite"]
   caddy --> api["api<br/>FastAPI"]

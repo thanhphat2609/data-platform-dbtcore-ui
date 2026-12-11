@@ -23,7 +23,8 @@
 |---|---|
 | See it working, with sample data | [Demo in non-prod](getting-started/demo.md) |
 | Start developing | [Develop in Codespaces](getting-started/codespaces.md) |
-| Deploy it | [Deploy on a VM](infrastructure/prod-vm.md) |
+| Deploy it on every merge (Azure VM, GitHub secrets) | [Deploy from GitHub](infrastructure/deploy.md) |
+| Deploy it by hand | [Deploy on a VM](infrastructure/prod-vm.md) |
 | Run it in production: people, alerts, monitoring, backups, upgrades | [Run in production](operations/production.md) |
 | Connect GitHub, private repos | [GitHub](infrastructure/github.md) |
 | Understand how it fits together | [Architecture overview](architecture/overview.md), [Codemap](architecture/codemap.md) |

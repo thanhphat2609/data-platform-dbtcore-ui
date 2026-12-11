@@ -1,8 +1,8 @@
 # Prod (VM)
 
-Defined in `infrastructure/prod/`. This page deploys it; for running it day to day (people, notifications, monitoring, backups, upgrades) see [Run in production](../operations/production.md).
+Defined in `infrastructure/prod/`. **To have GitHub deploy it for you whenever you merge, see [Deploy from GitHub (Azure)](deploy.md).** This page is the same stack by hand; for running it day to day (people, notifications, monitoring, backups, upgrades) see [Run in production](../operations/production.md).
 
-## First time
+## First time (by hand)
 
 ```bash
 sudo bash infrastructure/prod/scripts/vm-setup.sh   # Docker, firewall (22, 80, 443), /var/lib/dbtui
@@ -19,7 +19,7 @@ Point your DNS `A` record at the VM before the first start so Caddy can get a ce
 
 ## Updating
 
-Run `scripts/deploy.sh` again; it pulls the images from `.env` and recreates what changed.
+Run `scripts/deploy.sh` again; it pulls the images from `.env` and recreates what changed. (The GitHub workflow does not use `deploy.sh`: it builds the images on the VM with `scripts/release.sh <commit>`, and sets `API_IMAGE` and `WEB_IMAGE` in `.env` itself.)
 
 ## Security
 

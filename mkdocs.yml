@@ -31,6 +31,7 @@ nav:
       - Overview: infrastructure/overview.md
       - Non-prod (Codespaces): infrastructure/non-prod.md
       - Prod (VM): infrastructure/prod-vm.md
+      - Deploy from GitHub (Azure): infrastructure/deploy.md
       - GitHub: infrastructure/github.md
   - Operations:
       - Run in production: operations/production.md
@@ -51,5 +52,6 @@ nav:
       - "0011 Studio working copies": adr/0011-studio-working-copies.md
       - "0012 Studio terminal": adr/0012-studio-terminal.md
       - "0013 Production hardening": adr/0013-production-hardening.md
+      - "0014 Deploy over SSH": adr/0014-deploy-over-ssh-from-github-actions.md
   - Research: research/reference-projects.md
   - Roadmap: roadmap.md

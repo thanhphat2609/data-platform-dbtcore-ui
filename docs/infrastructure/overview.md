@@ -9,8 +9,9 @@
 | dbt runs | Docker-in-Docker | Host Docker daemon |
 | Warehouse | Sample Postgres container | Your real warehouse |
 | TLS | Codespaces forwards ports over HTTPS | Caddy, automatic certificates |
+| How it gets there | `.devcontainer/` builds the codespace | The Deploy workflow on every merge to `main` ([Deploy from GitHub](deploy.md)) |
 | Sample data | `make demo` ([Demo](../getting-started/demo.md)) | None: your projects |
 | Backups | None (start again with `make demo`) | `scripts/backup.sh`, daily systemd timer, `restore.sh` |
 | Monitoring | `curl /api/v1/metrics` | Prometheus scrapes `/api/v1/metrics`; compose health check on `/api/v1/ready` |
 
-Same container images in both; only the wiring differs.
+Same Dockerfiles in both (prod builds them on the VM); only the wiring differs.

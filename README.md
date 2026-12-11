@@ -63,6 +63,7 @@ flowchart LR
   user([Browser]) --> caddy["Caddy<br/>HTTPS and routing<br/>(prod only)"]
   ci(["CI, Airflow, scripts"]) -->|"POST /api/v1/runs<br/>Bearer API token"| caddy
   gh([GitHub]) -->|"webhooks: pull_request, push<br/>signed with the webhook secret"| caddy
+  actions(["GitHub Actions<br/>Deploy after CI passes on main"]) -.->|"SSH: copy sources, build images on the VM,<br/>start the stack, check /ready"| caddy
   prom(["Prometheus"]) -->|"GET /api/v1/metrics<br/>Bearer API token"| caddy
   caddy --> web["web<br/>React + Vite"]
   caddy --> api["api<br/>FastAPI"]
@@ -90,6 +91,8 @@ flowchart LR
   arts --> lin["Lineage and results<br/>latest manifest per environment,<br/>newest result per node"]
   api --> lin
 ```
+
+In production, merging to `main` deploys: the Deploy workflow writes the VM's `.env` from GitHub secrets, copies the sources over SSH and builds the images on the VM ([ADR 0014](docs/adr/0014-deploy-over-ssh-from-github-actions.md)).
 
 Every API call except the webhook and health comes from a signed-in browser (session cookie) or an API token, and must have the role its route needs ([ADR 0010](docs/adr/0010-users-roles-and-audit.md)); changes go to the audit log. A run comes from the UI, the API, the scheduler, or a signed GitHub webhook (pull request or merge). It takes an environment, fetches its branch (or the exact commit GitHub sent) with the project's repository access, writes a `profiles.yml` whose secrets are `{{ env_var('DBTUI_SECRET_...') }}` references, and runs its tasks as a DAG, each in its own container. The decrypted secrets reach only that container's environment. Logs go to a file per run and stream to the UI. In the Studio, each developer has their own clone of the project on the server; compile and preview start a dbt container through the same Runner, with their own schema ([ADR 0011](docs/adr/0011-studio-working-copies.md)). In non-prod (Codespaces) there is no Caddy: the browser talks to Vite, which proxies `/api` to FastAPI. More in [docs/architecture](docs/architecture/overview.md).
 
@@ -121,7 +124,7 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 | Code structure | Enforced in CI | Lines ≤ 120 characters, app files ≤ 300 lines, tests ≤ 400 (`scripts/check_structure.py`); ruff and prettier |
 | CI | Done | API tests on SQLite + Postgres, migrations with data, a real dbt run in Docker, web build, image builds |
 | Codespaces setup (non-prod) | Written, untested on GitHub | Runs locally in the same way (Docker + SQLite) |
-| VM deployment (prod) | Images build and start in CI | Not yet deployed to a real VM |
+| VM deployment (prod) | Written; first real deploy pending | The Deploy workflow (merge to `main` → Azure VM over SSH, images built on the VM, readiness checked through the public name; off until `PROD_DEPLOY_ENABLED`) and `github-secrets.sh` are tested with stand-ins and linted (actionlint), not yet run against a real VM. Setup: [Deploy from GitHub](docs/infrastructure/deploy.md) |
 | SSO, separate runner | Planned | See the [roadmap](docs/roadmap.md) |
 
 ## Repository layout

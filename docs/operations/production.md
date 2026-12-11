@@ -114,6 +114,8 @@ Try it once on a spare VM: deploy, copy the backup and `.env`, restore, sign in.
 
 ## Upgrades
 
+If GitHub deploys for you ([Deploy from GitHub](../infrastructure/deploy.md)), an upgrade is a merge to `main`; to go back, run the **deploy** workflow with an older commit. Take a backup first when the new version adds a database migration. By hand:
+
 ```bash
 bash scripts/backup.sh && bash scripts/deploy.sh
 ```

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,6 +26,8 @@ from .events import Outcome, read_events
 
 MAX_LINES = 5000
 MAX_INLINE = 100_000
+# A query that ends with its own LIMIT: dbt show would add a second one after it, which is invalid SQL.
+_OWN_LIMIT = re.compile(r"\blimit\s+\d+(\s+offset\s+\d+)?$", re.IGNORECASE)
 
 
 class DbtError(Exception):
@@ -42,6 +45,27 @@ class Target:
     schema: str
 
 
+def strip_end(sql: str) -> str:
+    """The query without trailing whitespace, semicolons and comments: dbt adds its own clauses after it."""
+    while True:
+        before = sql
+        sql = sql.rstrip().rstrip(";").rstrip()
+        if sql.endswith("*/") and (start := sql.rfind("/*")) != -1:
+            sql = sql[:start]
+        line_start = sql.rfind("\n") + 1
+        comment = sql.find("--", line_start)
+        if comment != -1 and "'" not in sql[line_start:comment]:  # not a `--` inside a string literal
+            sql = sql[:comment]
+        if sql == before:
+            return sql
+
+
+def preview_limit_args(sql: str, limit: int) -> list[str]:
+    """``dbt show`` arguments for the row limit. A query with its own LIMIT keeps it (``--limit -1``: add none)."""
+    own = bool(_OWN_LIMIT.search(strip_end(sql)))
+    return ["--limit", "-1" if own else str(limit), "--output", "json"]
+
+
 def select_args(project_dir: Path, repo_root: Path, path: str | None, sql: str | None) -> list[str]:
     """dbt arguments that pick what to compile or preview: a file of the project, or inline SQL."""
     if sql is not None:
@@ -49,7 +73,7 @@ def select_args(project_dir: Path, repo_root: Path, path: str | None, sql: str |
             raise DbtError("Write a query first")
         if len(sql) > MAX_INLINE:
             raise DbtError("The query is too long")
-        return ["--inline", sql]
+        return ["--inline", strip_end(sql)]
     if not path:
         raise DbtError("Choose a file or write a query")
     full = (repo_root / path).resolve()

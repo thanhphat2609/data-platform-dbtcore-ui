@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
 from ..auth import current
 from ..studio import paths
-from ..studio.dbt import select_args
+from ..studio.dbt import preview_limit_args, select_args
 from ..users.principal import Principal
 from .studio_support import dbt_target, errors, opened_context, studio_of
 
@@ -94,6 +95,16 @@ async def move_file(project_id: str, body: MoveIn, request: Request, who: Princi
     return Response(status_code=204)
 
 
+def _source(root: Path, body: DbtIn) -> str:
+    """The SQL text a preview runs: the query, or the model file (empty when it cannot be read)."""
+    if not body.path:
+        return body.sql or ""
+    try:
+        return (root / body.path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
 async def _dbt(project_id: str, body: DbtIn, request: Request, who: Principal, preview: bool) -> DbtOut:
     ctx = await opened_context(request, project_id, who)
     studio = studio_of(request)
@@ -105,7 +116,7 @@ async def _dbt(project_id: str, body: DbtIn, request: Request, who: Principal, p
         if body.path:
             paths.safe_path(root, body.path)
         selection = select_args(target.project_dir, root, body.path, body.sql if not body.path else None)
-        limit = ["--limit", str(body.limit), "--output", "json"]
+        limit = preview_limit_args(_source(root, body), body.limit)
         command = ["show", *selection, *limit] if preview else ["compile", *selection]
         async with studio.dbt_lock(ctx.user.id, project_id):
             out = await studio.dbt.run(target, command, studio.settings.studio_timeout_seconds)

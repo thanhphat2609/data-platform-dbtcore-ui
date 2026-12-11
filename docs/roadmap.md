@@ -15,9 +15,10 @@ Rough order; each milestone should be usable on its own.
 | 8 | Studio: dbt terminal (done) | A dbt-only terminal per user in an isolated container (its own branch checkout, dev schema, no host access) |
 | 9 | Production hardening (done) | Hardened run containers (read-only root, no capabilities, process limits); Slack, webhook and email notifications per job; readiness check and Prometheus metrics; backup and restore scripts with a daily timer; production and demo guides |
 | 10 | UI polish (done) | Command palette (Ctrl/Cmd+K), `g` shortcuts and a `?` list; light, dark or system theme; shared loading, empty (with the next step) and error states (plain words, retry); not-found page; a crashing page stays contained |
-| 11 | Access (proposed, next) | Sign-in with SSO (OIDC), roles per project for people, password reset by email, audit log retention and export |
-| 12 | Runner apart from the API (proposed) | A runner service or rootless Docker, so the API holds no Docker socket; retention for run logs, artifacts and old runs |
-| 13 | Slim CI (proposed) | `state:modified+` against the last production manifest; drop `*_pr_*` schemas when a pull request closes; re-run from the GitHub check |
+| 11 | Deploy from GitHub (done) | Merge to `main` deploys to an Azure VM: the VM's `.env` from GitHub secrets, sources copied over SSH, images built on the VM, a fresh VM set up on the first run, a readiness check through the public name; a helper sets the secrets; deploys stay off until `PROD_DEPLOY_ENABLED` is `true` |
+| 12 | Access (proposed, next) | Sign-in with SSO (OIDC), roles per project for people, password reset by email, audit log retention and export |
+| 13 | Runner apart from the API (proposed) | A runner service or rootless Docker, so the API holds no Docker socket; retention for run logs, artifacts and old runs |
+| 14 | Slim CI (proposed) | `state:modified+` against the last production manifest; drop `*_pr_*` schemas when a pull request closes; re-run from the GitHub check |
 
 The Studio needs users first: each developer gets their own branch, schema and container.
 

@@ -136,12 +136,16 @@ apps/web/
   scripts/alignment.mjs        The form-row alignment check used by screenshots.mjs
   Caddyfile                    Serves the built SPA in the web image
 scripts/check_structure.py     Line length (120) and file size limits (300 app / 400 tests), run in CI
+scripts/render_prod_env.py    Deploy workflow: write the VM's .env from GitHub secrets and variables (tested in tests/test_deploy_env.py)
 scripts/demo_data.py          make demo: sample people, connection, project, jobs, channel, a run (through the API)
 examples/jaffle-mini/          Tiny dbt project (seeds, 3 models, 7 tests) for e2e and dev
 infrastructure/
   non-prod/                    docker-compose (sample warehouse; app DB is SQLite), post-create script, check-docker.sh (make up)
   prod/                        docker-compose (Caddy, web, api, Postgres), Caddyfile, deploy scripts
   prod/scripts/backup.sh       pg_dump + run data archive + SHA256SUMS, prunes old; restore.sh checks and restores
+  prod/scripts/release.sh      on the VM: build images for a commit, start, wait for ready, prune (run by the Deploy workflow)
+  prod/scripts/vm-setup.sh     fresh VM: Docker, rsync, firewall, /opt/dbtui; github-secrets.sh sets the GitHub secrets from stdin
   prod/systemd/                dbtui-backup.service + .timer (daily)
 .devcontainer/                 Codespaces definition
+.github/workflows/             ci.yml (checks), deploy.yml (merge to main -> Azure VM over SSH, ADR 0014)
 docs/images/                   UI screenshots (generated; do not edit by hand)

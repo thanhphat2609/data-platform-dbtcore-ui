@@ -92,6 +92,15 @@ jobs:
       - run: >
           DOMAIN=x API_IMAGE=a WEB_IMAGE=b DBTUI_API_TOKENS=t DBTUI_SECRET_KEY=k POSTGRES_PASSWORD=p
           docker compose -f infrastructure/prod/docker-compose.yml config -q
+      - name: Deploy files (the .env from secrets, the VM scripts, the workflows)
+        run: |
+          bash -n infrastructure/prod/scripts/*.sh
+          SECRETS_JSON='{"DBTUI_API_TOKENS":"t","DBTUI_SECRET_KEY":"k","POSTGRES_PASSWORD":"p"}' \
+          VARS_JSON='{"DOMAIN":"dbt.example.com"}' \
+            python3 scripts/render_prod_env.py infrastructure/prod/.env.example "$RUNNER_TEMP/prod.env" \
+            --set=API_IMAGE=dbtui-api:ci --set=WEB_IMAGE=dbtui-web:ci
+          docker compose --env-file "$RUNNER_TEMP/prod.env" -f infrastructure/prod/docker-compose.yml config -q
+          docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
       - name: Build images
         run: |
           docker build -t dbtui-api:ci apps/api

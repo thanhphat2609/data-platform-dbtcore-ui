@@ -132,3 +132,40 @@ def test_packages_are_installed_once_before_compiling(client, tmp_path, runner):
     runner.lines = [COMPILED]
     client.post(f"{base}/compile", headers=dev, json={"sql": "select 1"})
     assert [s.command[2] for s in runner.specs] == ["deps", "compile"]
+
+
+def test_a_query_with_its_own_limit_or_semicolon_is_previewed_as_written(client, tmp_path, runner):
+    """dbt show appends ``limit N`` after the query: a query ending in LIMIT or ; would become invalid SQL."""
+    ids, dev, base = _ready(client, tmp_path, runner)
+    client.put(base, headers=dev, json={"branch": "feature/x", "environment_id": ids["environment"]["id"]})
+    runner.lines = [SHOWN]
+
+    def shown(sql: str) -> list[str]:
+        client.post(f"{base}/preview", headers=dev, json={"sql": sql, "limit": 7})
+        return runner.specs[-1].command[2:]
+
+    assert shown("select id from t limit 5;") == [
+        "show",
+        "--inline",
+        "select id from t limit 5",
+        "--limit",
+        "-1",
+        "--output",
+        "json",
+    ]
+    assert shown("select id from t order by id LIMIT 5 OFFSET 10")[-3:] == ["-1", "--output", "json"]
+    assert shown("select id from t")[-3:] == ["7", "--output", "json"]  # no limit of its own: the row limit applies
+    assert shown("select id from t -- limit 5\n")[-3:] == ["7", "--output", "json"]
+    assert shown("select * from t where id in (select id from u limit 3)")[-3:] == ["7", "--output", "json"]
+    assert shown("select id from t limit 5 -- top five\n")[-3:] == ["-1", "--output", "json"]
+    assert shown("select id from t; -- done")[2:4] == ["--inline", "select id from t"]
+
+    # A model file that ends with a LIMIT is the same.
+    client.put(
+        f"{base}/file",
+        params={"path": "analytics/models/top.sql"},
+        headers=dev,
+        json={"content": "select 1 as id\nlimit 10\n"},
+    )
+    client.post(f"{base}/preview", headers=dev, json={"path": "analytics/models/top.sql", "limit": 7})
+    assert runner.specs[-1].command[-3:] == ["-1", "--output", "json"]

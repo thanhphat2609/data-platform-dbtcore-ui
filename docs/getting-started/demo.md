@@ -1,6 +1,6 @@
 # Demo in non-prod
 
-A tour of everything the project does, on the sample warehouse and the sample dbt project, in a codespace or on your machine. It takes about ten minutes. To set up the codespace itself, see [Develop in Codespaces](codespaces.md).
+A tour of everything the project does, on the sample warehouse and the sample dbt project, in a codespace or on your machine. It takes about ten minutes. To set up the codespace itself, see [Develop in Codespaces](codespaces.md). Prefer to watch first? [The demo on YouTube](https://youtu.be/YbWpdeyfV6M) (3½ minutes) shows the main features running on a production VM.
 
 ## Start it
 

@@ -109,7 +109,7 @@ jobs:
         run: |
           docker run -d --name api -p 8000:8000 -e DBTUI_API_TOKENS=t dbtui-api:ci
           docker run -d --name web -p 8080:80 dbtui-web:ci
-          for i in $(seq 1 30); do curl -fs localhost:8000/api/v1/health && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -fs localhost:8000/api/v1/health && break; sleep 1; done
           curl -fs localhost:8000/api/v1/health
           curl -fs localhost:8080/runs/x | grep -q '<div id="root">'
           docker exec api git --version

@@ -123,6 +123,7 @@ jobs:
       # First deploy only: Docker, rsync, the firewall and /opt/dbtui (the user needs passwordless sudo, as on Azure).
       - name: Prepare the VM
         run: |
+          # shellcheck disable=SC2029  # the values are meant to be filled in here, on the runner, before ssh sends them
           if ! ssh vm "test -f $APP_DIR/.vm-ready"; then
             echo "Fresh VM: running vm-setup.sh"
             # A file, not a pipe into bash: the installers inside read stdin and would eat the rest of the script.
@@ -132,6 +133,7 @@ jobs:
 
       - name: Copy the sources
         run: |
+          # shellcheck disable=SC2029  # the values are meant to be filled in here, on the runner, before ssh sends them
           for dir in apps/api apps/web infrastructure/prod; do
             ssh vm "mkdir -p $APP_DIR/$dir"
             # --delete removes files gone from the repository; the .env on the VM is not in the repository, so it stays.
@@ -140,11 +142,14 @@ jobs:
 
       - name: Write the .env
         run: |
+          # shellcheck disable=SC2029  # the values are meant to be filled in here, on the runner, before ssh sends them
           ssh vm "umask 077; cat > $APP_DIR/infrastructure/prod/.env.new && mv $APP_DIR/infrastructure/prod/.env.new $APP_DIR/infrastructure/prod/.env" \
             < "$RUNNER_TEMP/prod.env"
 
       - name: Build and start
-        run: ssh vm "bash $APP_DIR/infrastructure/prod/scripts/release.sh '$SHA' $NO_CACHE"
+        run: |
+          # shellcheck disable=SC2029  # the values are meant to be filled in here, on the runner, before ssh sends them
+          ssh vm "bash $APP_DIR/infrastructure/prod/scripts/release.sh '$SHA' $NO_CACHE"
 
       # Through the public name: proves DNS, the firewall and the HTTPS certificate (Caddy asks for it on the first start).
       - name: Check the site

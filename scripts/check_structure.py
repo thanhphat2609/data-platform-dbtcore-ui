@@ -5,8 +5,10 @@ Limits (see CLAUDE.md): lines at most 120 characters; app files at most 300 line
 Split a file that grows past its limit (by responsibility), rather than raising the limit.
 """
 
+import json
 import subprocess
 import sys
+from pathlib import Path
 
 MAX_LINE = 120
 MAX_LINES = {"test": 400, "app": 300}
@@ -19,8 +21,23 @@ def files() -> list[str]:
     return [f for f in out.splitlines() if f.endswith(CODE) and not f.startswith(SKIP)]
 
 
+def devcontainer_problems() -> list[str]:
+    """A codespace config that names a missing Dockerfile fails to build and opens in recovery mode."""
+    path = Path(".devcontainer/devcontainer.json")
+    if not path.exists():
+        return []
+    config = json.loads(path.read_text(encoding="utf-8"))
+    build = config.get("build", {})
+    name = build.get("dockerfile") or build.get("dockerFile")
+    if name and not (path.parent / name).exists():
+        return [f"{path}: build.dockerfile {name!r} is not in {path.parent}/, so the codespace cannot build"]
+    if not (name or config.get("image") or config.get("dockerComposeFile")):
+        return [f"{path}: needs an image, a build.dockerfile or a dockerComposeFile"]
+    return []
+
+
 def main() -> int:
-    problems = []
+    problems = devcontainer_problems()
     for path in files():
         with open(path, encoding="utf-8") as f:
             lines = f.read().splitlines()

@@ -48,6 +48,9 @@ class Adapter:
     schema_field: str = "schema"  # where the environment's target schema goes
     schema_label: str = "Schema"  # what the environment form calls it (BigQuery: Dataset)
     extra: dict = field(default_factory=dict)  # fixed keys added to the profile
+    # Sign-in methods that need fixed profile keys: `auth_field`'s value -> keys (Snowflake OAuth: authenticator).
+    auth_field: str = ""
+    auth_profile: dict = field(default_factory=dict)
 
 
 def visible(adapter: Adapter, f: Field, values: dict) -> bool:

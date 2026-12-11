@@ -53,6 +53,11 @@ def build_profiles(
             output[f.name] = config[f.name]
         elif f.default is not None:
             output[f.name] = f.default
+    if adapter.auth_field:
+        method = entered.get(adapter.auth_field) or next(
+            f.default for f in adapter.fields if f.name == adapter.auth_field
+        )
+        output.update(adapter.auth_profile.get(method, {}))
     output[adapter.schema_field] = schema
     output["threads"] = threads
     text = yaml.safe_dump({profile_name: {"target": target, "outputs": {target: output}}}, sort_keys=False)

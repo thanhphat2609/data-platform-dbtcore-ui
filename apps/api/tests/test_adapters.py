@@ -181,3 +181,39 @@ def test_bigquery_key_is_stored_encrypted_and_never_returned(client):
         ).status_code
         == 422
     )
+
+
+def test_bigquery_oauth_methods():
+    refresh = {
+        "project": "p",
+        "method": "oauth-secrets",
+        "refresh_token": "rt",
+        "client_id": "cid",
+        "client_secret": "cs",
+    }
+    out, env = profile("bigquery", refresh)
+    assert out["method"] == "oauth-secrets" and "keyfile_json" not in out
+    assert out["token_uri"] == "https://oauth2.googleapis.com/token" and out["client_id"] == "cid"
+    assert env == {"DBTUI_SECRET_REFRESH_TOKEN": "rt", "DBTUI_SECRET_CLIENT_SECRET": "cs"}
+    adc, adc_env = profile("bigquery", {"project": "p", "method": "oauth"})
+    assert adc["method"] == "oauth" and adc_env == {}
+    a = get_adapter("bigquery")
+    assert missing_required(a, *split_values(a, {"project": "p", "method": "oauth-secrets"})) == [
+        "Refresh token",
+        "OAuth client ID",
+        "OAuth client secret",
+    ]
+
+
+def test_snowflake_oauth_and_access_token():
+    base = {"account": "a", "user": "u", "warehouse": "w", "database": "d"}
+    out, env = profile(
+        "snowflake",
+        {**base, "auth_method": "oauth", "oauth_client_id": "i", "oauth_client_secret": "s", "token": "rt"},
+    )
+    assert out["authenticator"] == "oauth" and out["oauth_client_id"] == "i" and "password" not in out
+    assert env == {"DBTUI_SECRET_OAUTH_CLIENT_SECRET": "s", "DBTUI_SECRET_TOKEN": "rt"}
+    pat, _ = profile("snowflake", {**base, "auth_method": "pat", "token": "t"})
+    assert pat["authenticator"] == "programmatic_access_token" and "oauth_client_id" not in pat
+    plain, _ = profile("snowflake", {**base, "password": "pw"})
+    assert "authenticator" not in plain  # a password connection is unchanged

@@ -2,7 +2,7 @@ import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, type Connection, type Project } from "../../api";
-import { ErrorBanner, Field } from "../../components/ui";
+import { ErrorBanner, Field, useLoad } from "../../components/ui";
 
 export function NewEnvironmentForm({
   project,
@@ -21,6 +21,10 @@ export function NewEnvironmentForm({
     threads: 4,
   });
   const [error, setError] = useState<unknown>(null);
+  const adapters = useLoad(() => api.adapters());
+  const adapterOf = (type: string) => adapters.data?.find((a) => a.type === type);
+  const chosen = connections.find((c) => c.id === form.connection_id);
+  const schemaLabel = (chosen && adapterOf(chosen.adapter)?.schema_label) || "Schema";
   if (connections.length === 0) {
     return (
       <p className="muted">
@@ -59,12 +63,12 @@ export function NewEnvironmentForm({
         <select value={form.connection_id} onChange={(e) => setForm({ ...form, connection_id: e.target.value })}>
           {connections.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.name} ({c.adapter})
+              {c.name} ({adapterOf(c.adapter)?.label ?? c.adapter})
             </option>
           ))}
         </select>
       </Field>
-      <Field label="Target schema">
+      <Field label={`Target ${schemaLabel.toLowerCase()}`}>
         <input
           className="mono"
           value={form.target_schema}

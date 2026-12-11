@@ -113,3 +113,32 @@ jobs:
           curl -fs localhost:8000/api/v1/health
           curl -fs localhost:8080/runs/x | grep -q '<div id="root">'
           docker exec api git --version
+
+  dbt-images:
+    # The MySQL and SQL Server dbt images are built here (dbt-labs publishes none): the build must work,
+    # the adapter must load, and `dbt parse` must accept the profile fields Strata writes. No database is needed.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: bash infrastructure/dbt-images/build.sh
+      - name: Adapters load and accept a profile
+        run: |
+          mkdir -p "$RUNNER_TEMP/proj" "$RUNNER_TEMP/profiles"
+          printf "name: t\nversion: '1.0.0'\nconfig-version: 2\nprofile: t\n" > "$RUNNER_TEMP/proj/dbt_project.yml"
+          cat > "$RUNNER_TEMP/profiles/mysql.yml" <<'YAML'
+          t: { target: x, outputs: { x: { type: mysql, server: h, port: 3306, username: u, password: p, schema: s, threads: 1 } } }
+          YAML
+          cat > "$RUNNER_TEMP/profiles/sqlserver.yml" <<'YAML'
+          t: { target: x, outputs: { x: { type: sqlserver, driver: ODBC Driver 18 for SQL Server, server: h, port: 1433, database: d, schema: s, authentication: ActiveDirectoryServicePrincipal, tenant_id: t, client_id: c, client_secret: s, encrypt: true, trust_cert: false, threads: 1 } } }
+          YAML
+          check() {  # image, profile file
+            mkdir -p "$RUNNER_TEMP/p-$2" && cp "$RUNNER_TEMP/profiles/$2.yml" "$RUNNER_TEMP/p-$2/profiles.yml"
+            docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e DBT_PROFILES_DIR=/p \
+              -v "$RUNNER_TEMP/p-$2:/p:ro" -v "$RUNNER_TEMP/proj:/w" -w /w "$1" parse
+          }
+          docker run --rm dbtui-dbt-mysql:1.7 --version
+          docker run --rm dbtui-dbt-sqlserver:1.12 --version
+          docker run --rm --entrypoint odbcinst dbtui-dbt-sqlserver:1.12 -q -d | grep -q "ODBC Driver 18 for SQL Server"
+          check dbtui-dbt-mysql:1.7 mysql
+          check dbtui-dbt-sqlserver:1.12 sqlserver

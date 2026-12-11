@@ -21,6 +21,10 @@ def get_manager(request: Request) -> RunManager:
     return request.app.state.manager
 
 
+def get_tester(request: Request):  # noqa: ANN201
+    return request.app.state.connection_tester
+
+
 def get_settings(request: Request) -> Settings:
     return request.app.state.settings
 

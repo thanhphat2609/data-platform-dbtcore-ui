@@ -66,7 +66,12 @@ SNOWFLAKE = Adapter(
             default="password",
             in_profile=False,
             required=False,
-            choices=(("password", "Password"), ("keypair", "Key pair (for service users)")),
+            choices=(
+                ("password", "Password"),
+                ("keypair", "Key pair (for service users)"),
+                ("oauth", "OAuth (refresh token)"),
+                ("pat", "Programmatic access token"),
+            ),
         ),
         Field("password", "Password", "secret", show_if=("auth_method", ("password",))),
         Field(
@@ -86,6 +91,15 @@ SNOWFLAKE = Adapter(
             show_if=("auth_method", ("keypair",)),
             help="Only if the key is encrypted",
         ),
+        Field("oauth_client_id", "OAuth client ID", show_if=("auth_method", ("oauth",))),
+        Field("oauth_client_secret", "OAuth client secret", "secret", show_if=("auth_method", ("oauth",))),
+        Field(
+            "token",
+            "Token",
+            "secret",
+            show_if=("auth_method", ("oauth", "pat")),
+            help="The OAuth refresh token, or the programmatic access token",
+        ),
         Field("warehouse", "Warehouse"),
         Field("database", "Database"),
         Field("role", "Role", required=False, help="Empty uses the user's default role"),
@@ -100,6 +114,8 @@ SNOWFLAKE = Adapter(
             help="For models that run longer than four hours",
         ),
     ),
+    auth_field="auth_method",
+    auth_profile={"oauth": {"authenticator": "oauth"}, "pat": {"authenticator": "programmatic_access_token"}},
 )
 
 BIGQUERY = Adapter(
@@ -109,12 +125,36 @@ BIGQUERY = Adapter(
     (
         Field("project", "Project ID", placeholder="my-gcp-project", help="The Google Cloud project with the datasets"),
         Field(
+            "method",
+            "Sign in with",
+            default="service-account-json",
+            required=False,
+            choices=(
+                ("service-account-json", "Service account key (JSON)"),
+                ("oauth-secrets", "OAuth refresh token"),
+                ("oauth", "The machine's own credentials (GCP VM, workload identity)"),
+            ),
+            help="The last one uses application default credentials: it works only where dbt runs on Google Cloud",
+        ),
+        Field(
             "keyfile_json",
             "Service account key (JSON)",
             "secret",
+            show_if=("method", ("service-account-json",)),
             multiline=True,
             format="json",
             help="The JSON key of a service account with the BigQuery Data Editor and Job User roles, pasted whole",
+        ),
+        Field("refresh_token", "Refresh token", "secret", show_if=("method", ("oauth-secrets",))),
+        Field("client_id", "OAuth client ID", show_if=("method", ("oauth-secrets",))),
+        Field("client_secret", "OAuth client secret", "secret", show_if=("method", ("oauth-secrets",))),
+        Field(
+            "token_uri",
+            "Token URI",
+            required=False,
+            default="https://oauth2.googleapis.com/token",
+            show_if=("method", ("oauth-secrets",)),
+            advanced=True,
         ),
         Field(
             "location",
@@ -150,7 +190,6 @@ BIGQUERY = Adapter(
     ),
     schema_field="dataset",
     schema_label="Dataset",
-    extra={"method": "service-account-json"},
 )
 
 # dbt-sqlserver needs the Microsoft ODBC driver, so there is no official image: infrastructure/dbt-images/sqlserver.

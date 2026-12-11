@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { Empty, ErrorBanner, Loading, PageHeader, useLoad } from "../components/ui";
 import { ConnectionForm } from "./ConnectionForm";
+import { ConnectionTest } from "./ConnectionTest";
 
 export function ConnectionsPage() {
   const connections = useLoad(() => api.connections());
@@ -109,6 +110,9 @@ export function ConnectionsPage() {
                   </div>
                 ))}
               </dl>
+              <Can role="admin">
+                <ConnectionTest id={c.id} name={c.name} />
+              </Can>
               {editing === c.id && adapters.data && (
                 <div className="card__body">
                   <ConnectionForm adapters={adapters.data} existing={c} onDone={done} />

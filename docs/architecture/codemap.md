@@ -36,6 +36,8 @@ apps/api/
   app/artifacts/schemas.py     Response models for lineage, node details and results
   app/connections/model.py     Field and Adapter specs; value checks (types, choices, JSON/PEM keys), show_if, prune
   app/connections/catalog.py   The databases: postgres, mysql, sqlserver, snowflake, bigquery, redshift (fields, images)
+  app/connections/tester.py    Test a connection: dbt debug --connection on a scratch project, through the Runner
+  app/runner/hints.py          Plain-language hint for docker's "image not found" output
   app/connections/adapters.py  Re-exports model and catalog
   app/connections/secrets.py   SecretBox: Fernet encryption with DBTUI_SECRET_KEY
   app/connections/profiles.py  profiles.yml generation (secrets as env_var references)
@@ -115,6 +117,7 @@ apps/web/
   src/api-access.ts            Sign-in, users, tokens and audit API + types
   src/project.tsx              Selected project (localStorage); Runs, Jobs and Projects show only it
   src/api.ts                   Typed API client, token storage (types re-exported from types.ts)
+  src/pages/ConnectionTest.tsx Test connection button and dbt's output
   src/pages/ConnectionForm.tsx Connection form: fields, choices, show_if and "More options" from /adapters
   src/types.ts                 Core API types: runs, jobs, tasks, projects, environments, connections
   src/api-notifications.ts     Notification channels API + types, outcomes

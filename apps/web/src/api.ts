@@ -13,6 +13,7 @@ import type {
   GitHubStatus,
   Adapter,
   Connection,
+  ConnectionTestResult,
   Job,
   JobInput,
 } from "./types";
@@ -88,6 +89,7 @@ export const api = {
     request<Connection>("POST", "/connections", body),
   updateConnection: (id: string, values: Record<string, string | boolean>) =>
     request<Connection>("PATCH", `/connections/${id}`, { values }),
+  testConnection: (id: string) => request<ConnectionTestResult>("POST", `/connections/${id}/test`),
   deleteConnection: (id: string) => request<void>("DELETE", `/connections/${id}`),
   jobs: (projectId = "") =>
     request<Job[]>("GET", `/jobs${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`),

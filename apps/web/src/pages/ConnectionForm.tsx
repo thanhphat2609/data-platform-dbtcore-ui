@@ -113,10 +113,8 @@ export function ConnectionForm({
   const render = (f: AdapterField) => {
     const isSet = !!existing?.secrets_set.includes(f.name);
     const optional = !(f.required && f.default === null) && f.choices.length === 0;
-    const hint =
-      f.type === "secret"
-        ? `${isSet ? "Stored encrypted. Leave empty to keep it." : "Stored encrypted, never shown again."}${f.help ? ` ${f.help}` : ""}`
-        : f.help || undefined;
+    const stored = isSet ? "Stored encrypted. Leave empty to keep it." : "Stored encrypted, never shown again.";
+    const hint = f.type === "secret" ? `${stored}${f.help ? ` ${f.help}` : ""}` : f.help || undefined;
     return (
       <Field key={f.name} label={`${f.label}${optional ? " (optional)" : ""}`} hint={hint}>
         <FieldInput

@@ -158,7 +158,7 @@ def test_a_query_with_its_own_limit_or_semicolon_is_previewed_as_written(client,
     assert shown("select id from t -- limit 5\n")[-3:] == ["7", "--output", "json"]
     assert shown("select * from t where id in (select id from u limit 3)")[-3:] == ["7", "--output", "json"]
     assert shown("select id from t limit 5 -- top five\n")[-3:] == ["-1", "--output", "json"]
-    assert shown("select id from t; -- done")[2:4] == ["--inline", "select id from t"]
+    assert shown("select id from t; -- done")[1:3] == ["--inline", "select id from t"]
 
     # A model file that ends with a LIMIT is the same.
     client.put(

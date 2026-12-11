@@ -106,7 +106,7 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 
 | Area | State | Notes |
 |---|---|---|
-| Connections (Postgres, Redshift, Snowflake) | Done | Fernet-encrypted secrets (`DBTUI_SECRET_KEY`); values never leave the API |
+| Connections (PostgreSQL, MySQL, SQL Server, Snowflake, BigQuery, Redshift) | Done | Like dbt Cloud: connection → environment → jobs, no `profiles.yml` in the repo. The form shows each database's own fields and sign-in methods; secrets Fernet-encrypted (`DBTUI_SECRET_KEY`), never returned. Profiles verified with the real adapters' `dbt parse`, not against live warehouses; MySQL and SQL Server images are built locally ([dbt images](docs/infrastructure/dbt-images.md)) and not yet built in CI. See [Connections](docs/operations/connections.md) |
 | Projects and environments | Done | Branch, connection, target schema and threads per environment; project switcher |
 | Private repositories | Done | Deploy key (generated), access token or GitHub App; credentials encrypted, never in argv; check access |
 | GitHub triggers and checks | Done | PR runs on the head commit in a PR schema, merge runs, forks skipped, check runs via the App. Tested against a fake GitHub; not yet against a real App |

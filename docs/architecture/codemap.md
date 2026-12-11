@@ -34,7 +34,9 @@ apps/api/
   app/artifacts/cache.py       FileCache: parses cached by path and mtime
   app/artifacts/lineage.py     Lineage of an environment, node details + history, run results
   app/artifacts/schemas.py     Response models for lineage, node details and results
-  app/connections/adapters.py  Adapter field specs (postgres, redshift, snowflake), default images
+  app/connections/model.py     Field and Adapter specs; value checks (types, choices, JSON/PEM keys), show_if, prune
+  app/connections/catalog.py   The databases: postgres, mysql, sqlserver, snowflake, bigquery, redshift (fields, images)
+  app/connections/adapters.py  Re-exports model and catalog
   app/connections/secrets.py   SecretBox: Fernet encryption with DBTUI_SECRET_KEY
   app/connections/profiles.py  profiles.yml generation (secrets as env_var references)
   app/db/models/                SQLAlchemy models, re-exported by __init__: base (Base, UTCDateTime), projects
@@ -113,6 +115,7 @@ apps/web/
   src/api-access.ts            Sign-in, users, tokens and audit API + types
   src/project.tsx              Selected project (localStorage); Runs, Jobs and Projects show only it
   src/api.ts                   Typed API client, token storage (types re-exported from types.ts)
+  src/pages/ConnectionForm.tsx Connection form: fields, choices, show_if and "More options" from /adapters
   src/types.ts                 Core API types: runs, jobs, tasks, projects, environments, connections
   src/api-notifications.ts     Notification channels API + types, outcomes
   src/types-lineage.ts         Types of the lineage and results API

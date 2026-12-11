@@ -134,7 +134,7 @@ jobs:
       - name: Copy the sources
         run: |
           # shellcheck disable=SC2029  # the values are meant to be filled in here, on the runner, before ssh sends them
-          for dir in apps/api apps/web infrastructure/prod; do
+          for dir in apps/api apps/web infrastructure/prod infrastructure/dbt-images; do
             ssh vm "mkdir -p $APP_DIR/$dir"
             # --delete removes files gone from the repository; the .env on the VM is not in the repository, so it stays.
             rsync -az --delete --exclude='/.env' "$dir/" "vm:$APP_DIR/$dir/"

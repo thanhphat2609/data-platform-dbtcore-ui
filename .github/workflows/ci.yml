@@ -94,7 +94,7 @@ jobs:
           docker compose -f infrastructure/prod/docker-compose.yml config -q
       - name: Deploy files (the .env from secrets, the VM scripts, the workflows)
         run: |
-          bash -n infrastructure/prod/scripts/*.sh
+          bash -n infrastructure/prod/scripts/*.sh infrastructure/dbt-images/build.sh
           SECRETS_JSON='{"DBTUI_API_TOKENS":"t","DBTUI_SECRET_KEY":"k","POSTGRES_PASSWORD":"p"}' \
           VARS_JSON='{"DOMAIN":"dbt.example.com"}' \
             python3 scripts/render_prod_env.py infrastructure/prod/.env.example "$RUNNER_TEMP/prod.env" \

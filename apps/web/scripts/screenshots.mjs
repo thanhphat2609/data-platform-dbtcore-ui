@@ -56,6 +56,8 @@ try {
     { name: "lineage", path: `/lineage?env=${shown.environment_id}`, ready: ".dag__node", lineage: true },
     { name: "projects", path: "/projects", ready: "h2" },
     { name: "connections", path: "/connections", ready: "text=encrypted" },
+    // The new-connection form for SQL Server: the fields change with the database and the sign-in method.
+    { name: "connection-form", path: "/connections", ready: "text=encrypted", connectionForm: "Microsoft SQL Server" },
     { name: "settings", path: "/settings", ready: "text=API tokens" },
     // The command palette (Ctrl+K), searching for jobs to run.
     { name: "palette", path: "/", ready: "table", palette: "run" },
@@ -96,6 +98,12 @@ try {
       await page.locator(p.ready).first().waitFor({ timeout: 15000 });
       if (p.studio) await showStudio(page, shown);
       if (p.terminal) await showTerminal(page);
+      if (p.connectionForm) {
+        await page.getByRole("button", { name: "New connection" }).first().click();
+        await page.getByLabel("Database type").selectOption({ label: p.connectionForm });
+        await page.getByLabel("Sign in with").selectOption("ActiveDirectoryServicePrincipal");
+        await page.getByRole("form", { name: "New connection" }).scrollIntoViewIfNeeded();
+      }
       if (p.palette) {
         await page.keyboard.press("Control+k");
         await page.getByRole("dialog").getByRole("combobox").fill(p.palette);

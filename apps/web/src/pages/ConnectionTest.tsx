@@ -1,6 +1,7 @@
 import { CheckCircle2, Loader2, Plug, XCircle } from "lucide-react";
 import { useState } from "react";
 import { api, type ConnectionTestResult } from "../api";
+import { AnsiLine } from "../components/AnsiLine";
 import { ErrorBanner } from "../components/ui";
 
 /** "Test connection": dbt debug with the stored credentials, shown with the result and dbt's own output. */
@@ -41,9 +42,7 @@ export function ConnectionTest({ id, name }: { id: string; name: string }) {
       {result && result.output.length > 0 && (
         <div className="log connection-test__output" tabIndex={0} aria-label={`Output of the test of ${name}`}>
           {result.output.map((line, i) => (
-            <div className="log-line" key={i}>
-              {line}
-            </div>
+            <AnsiLine key={i} text={line} />
           ))}
         </div>
       )}

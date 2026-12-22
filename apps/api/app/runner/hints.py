@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-_MISSING_IMAGE = ("Unable to find image", "pull access denied", "No such image", "manifest unknown")
+# Docker's failures only: "Unable to find image ... locally" is printed before every first pull, even one that works.
+_MISSING_IMAGE = ("pull access denied", "No such image", "manifest unknown", "not found: manifest")
 
 
 def missing_image_hint(line: str, image: str) -> str | None:

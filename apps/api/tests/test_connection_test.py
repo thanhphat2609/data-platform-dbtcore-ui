@@ -29,6 +29,17 @@ def test_a_working_connection_reports_ok_and_runs_dbt_debug(client, runner):
     assert profile["dbtui_connection_test"]["outputs"]["test"]["host"] == "db"
 
 
+def test_the_first_pull_of_an_image_is_not_reported_as_a_failure(client, runner):
+    cid = make_connection(client)
+    runner.lines = [
+        "Unable to find image 'ghcr.io/dbt-labs/dbt-postgres:1.9.latest' locally",
+        "1.9.latest: Pulling from dbt-labs/dbt-postgres",
+        "All checks passed!",
+    ]
+    body = client.post(f"/api/v1/connections/{cid}/test", headers=AUTH).json()
+    assert body == {"ok": True, "output": runner.lines, "hint": None}
+
+
 def test_a_failing_connection_returns_the_output_with_secrets_masked(client, runner):
     cid = make_connection(client)
     runner.exit_code = 1
@@ -68,7 +79,9 @@ def test_a_missing_local_image_says_what_to_do(client, runner):
 
 
 def test_image_hints():
-    line = "Unable to find image 'x' locally"
+    line = "docker: Error response from daemon: pull access denied for x"
     assert "make dbt-images" in missing_image_hint(line, "dbtui-dbt-sqlserver:1.12")
     assert "DBTUI_DBT_IMAGES" in missing_image_hint(line, "ghcr.io/dbt-labs/dbt-postgres:1.9.latest")
     assert missing_image_hint("Running with dbt=1.9.0", "dbtui-dbt-mysql:1.7") is None
+    # Printed before every first pull, also one that works: not a failure.
+    assert missing_image_hint("Unable to find image 'x' locally", "ghcr.io/dbt-labs/dbt-postgres:1.9.latest") is None

@@ -85,5 +85,6 @@ class ConnectionTester:
             shutil.rmtree(work, ignore_errors=True)
         if timed_out:
             lines.append(f"[dbtui] No answer after {int(TIMEOUT)} seconds: check the host, port and firewall")
-        hint = next((h for line in lines if (h := missing_image_hint(line, image))), None)
-        return TestResult(ok=code == 0 and not timed_out, output=lines, hint=hint)
+        ok = code == 0 and not timed_out
+        hint = None if ok else next((h for line in lines if (h := missing_image_hint(line, image))), None)
+        return TestResult(ok=ok, output=lines, hint=hint)

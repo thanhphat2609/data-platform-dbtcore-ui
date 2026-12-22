@@ -41,12 +41,13 @@ Open port 5173 and sign in as **admin@example.com**. Press **Ctrl+K** (⌘K on a
 
 1. **Runs.** `load-seeds` and then `transform` (trigger *Upstream job*). Open `transform`: the task graph, then the steps: each shows its status and time and opens to its own log. **Full log** has every line. **Results** lists the models and tests.
 2. **Jobs.** Open `transform`: tasks with dependencies, retries and parallelism, *Run after jobs* `load-seeds`, and the **Notifications** section. **Run now** starts it; `load-seeds` shows its schedule and next run.
-3. **Lineage.** The models, seeds and tests of `jaffle-mini / prod` from the last run's artifacts. Click a model for its SQL, columns, tests and latest results.
-4. **Studio.** Create a branch from the current one, environment `qa`, schema `dbt_ana`. In the command line at the bottom type `dbt build`, then open a model and **Preview** it (Ctrl+Enter). Edit, Ctrl+S, and **Commit 1 change** (top left) shows the diff.
-5. **Settings → Notifications.** **Test** on `data-alerts` shows the error a broken channel gives. Point a channel at a receiver you control (a Slack incoming webhook, or a request bin) and **Test** again.
-6. **Users** and **Audit log.** The three people and their roles; every change `make demo` made, by whom.
-7. **Settings → Appearance.** Light, dark or follow the system.
-8. **Settings → API tokens.** Create a viewer token limited to `jaffle-mini`: what CI or a Prometheus scraper would use.
+3. **Connections.** `warehouse-dev` shows its fields with the password as *set*, never its value. **Test connection** runs `dbt debug` with the stored credentials. **New connection** shows how the form changes with the database (try SQL Server and its sign-in methods).
+4. **Lineage.** The models, seeds and tests of `jaffle-mini / prod` from the last run's artifacts. Click a model for its SQL, columns, tests and latest results.
+5. **Studio.** Create a branch from the current one, environment `qa`, schema `dbt_ana`. In the command line at the bottom type `dbt build`, then open a model and **Preview** it (Ctrl+Enter). Edit, Ctrl+S, and **Commit 1 change** (top left) shows the diff.
+6. **Settings → Notifications.** **Test** on `data-alerts` shows the error a broken channel gives. Point a channel at a receiver you control (a Slack incoming webhook, or a request bin) and **Test** again.
+7. **Users** and **Audit log.** The three people and their roles; every change `make demo` made, by whom.
+8. **Settings → Appearance.** Light, dark or follow the system.
+9. **Settings → API tokens.** Create a viewer token limited to `jaffle-mini`: what CI or a Prometheus scraper would use.
 
 Then sign in as **viewer@example.com** (read only: no Run or Edit buttons, no Studio) and **developer@example.com** (can run and edit jobs and use the Studio, cannot manage connections or users).
 

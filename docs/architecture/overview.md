@@ -12,6 +12,8 @@ flowchart LR
   api --> studio["Studio<br/>a git working copy per person,<br/>files, commit + push, pull requests"]
   studio -->|"clone, push<br/>(credentials by env)"| repo
   studio -->|"compile, preview, terminal<br/>own dev schema"| runner
+  api --> ctest["Test connection<br/>dbt debug on a scratch project"]
+  ctest --> runner
   api --> authz["Sign-in and roles<br/>session cookies, API tokens,<br/>one role table, audit log"]
   api --> db[("App database<br/>connections and repo credentials (encrypted),<br/>projects, environments, jobs + task DAGs,<br/>runs + task state, users, session and token hashes,<br/>audit log, Studio branches, notification channels<br/>SQLite: dev · PostgreSQL: prod")]
   api --> hooks["GitHub webhooks<br/>PR and merge triggers<br/>forks skipped"]

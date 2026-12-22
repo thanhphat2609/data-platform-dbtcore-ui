@@ -91,7 +91,7 @@ To push from the Studio, the project's repository access needs write rights (see
 
 ## Private repositories and GitHub
 
-A project can clone a private repository with a deploy key (generated on the Projects page), an access token, or the GitHub App, and jobs can run on pull requests and merges. Setup and the security notes: [GitHub](../infrastructure/github.md). To try triggers without exposing your codespace, replay a webhook delivery from GitHub, or post a signed payload to `/api/v1/github/webhook` yourself (see `apps/api/tests/test_github.py` for the shape).
+A project can clone a private repository with a deploy key (generated on the Projects page), an access token, or the GitHub App, and jobs can run on pull requests and merges. Setup and the security notes: [GitHub](../infrastructure/github.md). To try triggers without exposing your codespace, replay a webhook delivery from GitHub, or post a signed payload to `/api/v1/github/webhook` yourself (see `apps/api/tests/test_github_webhooks.py` for the shape).
 
 ## Docker is missing
 

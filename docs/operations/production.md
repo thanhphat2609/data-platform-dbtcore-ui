@@ -129,6 +129,18 @@ bash scripts/backup.sh && bash scripts/deploy.sh
 - **Secrets** (connection passwords, repository credentials, notification URLs) are encrypted at rest with `DBTUI_SECRET_KEY` and never returned by the API. Rotate the bootstrap tokens by editing `.env` and redeploying.
 - **Firewall**: `vm-setup.sh` allows only 22, 80 and 443. The app database has no published port.
 
+## More settings
+
+Set these in `.env` (with the deploy workflow: as GitHub variables of the same name; see [Deploy from GitHub](../infrastructure/deploy.md)). The defaults suit one VM.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DBTUI_RUN_TIMEOUT_SECONDS` | `3600` | How long one run may take before it is stopped |
+| `DBTUI_STUDIO_TIMEOUT_SECONDS` | `300` | How long one Studio compile, preview or terminal command may take |
+| `DBTUI_RUN_PIDS_LIMIT` | `512` | Process limit of a run container |
+
+The API also has settings the production stack fixes on purpose: the checkout folder (`DBTUI_WORKSPACE_DIR`, the same path inside and outside the container), the scheduler (`DBTUI_SCHEDULER_ENABLED`, on), the session cookie (`DBTUI_COOKIE_SECURE`, HTTPS-only because the site is HTTPS), local-path repositories (`DBTUI_ALLOW_LOCAL_REPOS`, off) and passing host variables to runs (`DBTUI_RUN_ENV_PASSTHROUGH`, unused: connections carry their own secrets). They are described in `apps/api/app/config.py`.
+
 ## Troubleshooting
 
 | Symptom | Look at |
@@ -137,5 +149,7 @@ bash scripts/backup.sh && bash scripts/deploy.sh
 | Runs stay `queued` | `DBTUI_MAX_CONCURRENT_RUNS`, and whether another run of the same job is running (runs of one job take turns) |
 | A run fails before dbt starts | The run's log: clone errors (repository access, **Projects → Check access**), missing dbt image |
 | `Read-only file system` in a run | A dbt package or image writing outside the project folder: fix it, or set `DBTUI_RUN_HARDENED=false` |
+| A new connection does not work | **Connections → Test connection**: dbt's own message (host, password, firewall) |
+| "Unable to find image" for MySQL or SQL Server | The image is built on the VM at deploy (`release.sh`), or by `make dbt-images`: [dbt images](../infrastructure/dbt-images.md) |
 | No notification | **Test** on the channel; the job's outcomes and channels; `docker compose logs api \| grep notifications` |
 | "Stored secrets cannot be decrypted" | `DBTUI_SECRET_KEY` differs from the one the data was saved with |

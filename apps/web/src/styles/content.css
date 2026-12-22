@@ -22,7 +22,7 @@
 .kpi strong {
   font:
     600 20px var(--font-heading),
-    monospace;
+    sans-serif;
 }
 
 /* Tables */
@@ -39,8 +39,7 @@
   font-weight: 500;
   font-size: 12px;
   color: var(--color-muted-foreground);
-  background: var(--color-muted);
-  padding: 8px 14px;
+  padding: 10px 14px;
   white-space: nowrap;
 }
 .table td {
@@ -76,7 +75,7 @@
   border-radius: 999px;
   background: var(--color-muted);
   font:
-    500 12px var(--font-heading),
+    500 12px var(--font-mono),
     monospace;
 }
 
@@ -159,12 +158,6 @@
 .meta__wide {
   grid-column: 1 / -1;
 }
-.log-toolbar {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 6px;
-  font-size: 12px;
-}
 .log {
   background: var(--log-background);
   color: var(--log-foreground);
@@ -173,7 +166,7 @@
   height: 60vh;
   overflow: auto;
   font:
-    12.5px/1.55 var(--font-heading),
+    12.5px/1.55 var(--font-mono),
     ui-monospace,
     monospace;
 }

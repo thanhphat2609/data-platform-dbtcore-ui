@@ -106,11 +106,11 @@ apps/api/
   tests/test_docker_e2e.py     Real dbt in Docker (opt-in: pytest -m docker)
 apps/web/
   src/brand.ts                 PRODUCT_NAME (Strata): the UI's name, in one place
-  src/nav.ts                   NAV: the pages (sidebar, g shortcuts, palette); NavIntent (open a form from the palette)
+  src/nav.ts                   NAV: the pages and their menu groups (sidebar, g shortcuts, palette); NavIntent (open a form from the palette)
   src/theme.ts                 Light/dark/system theme: <html data-theme>, stored choice
   src/keyboard/                CommandPalette (Ctrl/Cmd+K), commands.ts (what it offers, matching), shortcuts.ts
                                (global keys), ShortcutHelp (? dialog), useIntent (a page acting on a palette intent)
-  src/App.tsx                  Router and shell (sidebar nav, project switcher)
+  src/App.tsx                  Router and shell
   src/auth.tsx                 AuthProvider (sign-in gate), useAuth, <Can role> to hide actions
   src/api-studio.ts            Studio API + types
   src/logstream.ts             followEvents / followLogs: SSE logs of runs and terminal commands
@@ -123,21 +123,22 @@ apps/web/
   src/api-notifications.ts     Notification channels API + types, outcomes
   src/types-lineage.ts         Types of the lineage and results API
   src/format.ts                Durations, relative times, steps parsing, schedule presets, trigger labels, GitHub links
-  src/pages/                   RunsPage, RunDetailPage (task graph, log per task), JobsPage, LineagePage, ProjectsPage, ...
+  src/pages/                   RunsPage, RunDetailPage (task graph, steps with logs), JobsPage, LineagePage, ProjectsPage, ...
   src/pages/settings/          Account (password), Appearance (theme), Notifications (channels, test), ApiTokens (role, project), GitHubApp
   src/pages/SignInPage.tsx     Sign in, or create the first admin with a bootstrap token
   src/pages/UsersPage.tsx      Users (admins); AuditPage.tsx: audit log (admins)
-  src/pages/StudioPage.tsx     Studio: branch, file tree, editor, results and changes (loaded on demand)
-  src/pages/studio/            BranchForm, FileTree, CodeEditor (CodeMirror), EditorBar, OutputPanel, TerminalPanel, ChangesPanel, BottomPanel (tabs), NoProject
+  src/pages/StudioPage.tsx     Studio, the whole window: Git and files, editor, results, command line (loaded on demand)
+  src/pages/studio/            BranchForm, FileTree, CodeEditor (CodeMirror), EditorBar, OutputPanel, ChangesPanel, BottomPanel (tabs), NoProject,
+                               GitPane (branch, commit, pull), TerminalPanel (command line + output), useTerminal (its state)
   src/pages/lineage/           select.ts (dbt-like selectors), NodePanel (tests, columns, code, history, build)
-  src/pages/runs/              RunResults (results table of a finished run)
+  src/pages/runs/              RunMeta (facts), steps.ts (splits the log into steps), RunSteps (each with its log and time), RunResults (results table)
   src/pages/jobs/              JobForm, TaskEditor (tasks + live graph), JobCells (schedule, triggers), NotifyFields
   src/pages/projects/          NewProjectForm, RepoAccess, AccessFields, EnvironmentForm
-  src/components/              StatusBadge, ResultBadge (dbt statuses), AnsiLine, DagGraph (tasks/jobs/lineage), ui.tsx
+  src/components/              Sidebar (grouped menu, folds to a rail), Brand (mark and name), LogView, StatusBadge, ResultBadge (dbt statuses), AnsiLine, DagGraph (tasks/jobs/lineage), ui.tsx
                                (Field, PageHeader, useLoad), states.tsx (Loading, Empty, ErrorBanner, NotFound,
                                describeError), Dialog (modal), ErrorBoundary (a page's crash stays in the page)
   src/styles/tokens.css        Design tokens (light + dark + run-status + log colors)
-  src/styles/*.css             base, controls, content, features, orchestration, lineage, access, studio, keyboard, states: styles that consume the tokens
+  src/styles/*.css             base, shell (menu, main area), steps, studio-panels, controls, content, features, orchestration, lineage, access, studio, keyboard, states: styles that consume the tokens
   scripts/screenshots.mjs      Captures docs/images/ui-*-{light,dark}.png (make screenshots); fails on misaligned form rows
   scripts/alignment.mjs        The form-row alignment check used by screenshots.mjs
   Caddyfile                    Serves the built SPA in the web image

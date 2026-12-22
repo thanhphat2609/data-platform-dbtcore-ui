@@ -6,7 +6,7 @@
 
 Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 
-**Watch the demo (3½ minutes):** [Strata on YouTube](https://youtu.be/YbWpdeyfV6M). It starts from an empty server and goes through a connection, a project, a live `dbt build`, lineage, a scheduled job, the Studio, a failing run, the command palette and the audit log.
+**Watch the demo (3½ minutes, with the earlier look):** [Strata on YouTube](https://youtu.be/YbWpdeyfV6M). It starts from an empty server and goes through a connection, a project, a live `dbt build`, lineage, a scheduled job, the Studio, a failing run, the command palette and the audit log.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-runs-dark.png">
@@ -20,7 +20,7 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-studio-terminal-dark.png">
-  <img alt="Studio terminal: dbt build -s customers run on the branch dev/screenshots into the schema dbt_ana, finished with success, and dbt's streamed output" src="docs/images/ui-studio-terminal-light.png">
+  <img alt="Studio terminal: dbt build -s customers run on the branch dev/screenshots into the schema dbt_admin, finished with success, and dbt's streamed output" src="docs/images/ui-studio-terminal-light.png">
 </picture>
 
 <picture>
@@ -42,12 +42,12 @@ Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 
 ## What it does
 
-- **Studio**: edit a project's files in the browser on your own branch (a new one, or an existing feature branch), with a code editor for SQL and YAML. **Compile** a model to see its SQL, or **preview** its first rows, from your own schema (`dbt_<you>`); a scratch query takes `ref()` and macros too. The **terminal** runs dbt commands (`dbt build -s my_model+`, tests, seeds) on your branch and schema, in a container of their own, with live output and cancel; dbt only, never a shell. Review the diff, discard, **commit and push** as yourself, pull, and open a **pull request** (through the GitHub App, or GitHub's own form). Branches that environments deploy from are read-only here.
+- **Studio**: edit a project's files in the browser on your own branch (a new one, or an existing feature branch), with a code editor for SQL and YAML. **Compile** a model to see its SQL, or **preview** its first rows, from your own schema (`dbt_<you>`); a scratch query takes `ref()` and macros too. The **command line** at the bottom of the window runs dbt commands (`dbt build -s my_model+`, tests, seeds) on your branch and schema, in a container of their own, with live output and cancel; dbt only, never a shell. Review the diff, discard, **commit and push** as yourself, pull, and open a **pull request** (through the GitHub App, or GitHub's own form). Branches that environments deploy from are read-only here.
 - **Connections**: warehouse credentials entered in the UI, with fields taken from each dbt adapter's profile. Secrets are encrypted at rest and never returned by the API.
 - **Projects and environments**: a project is a git repository (and optional subdirectory), public or private: a deploy key generated for you, an access token, or the GitHub App. Each environment (for example `qa`, `prod`) picks a branch, a connection, a target schema and threads. Pick a project in the sidebar to see only its runs, jobs and settings.
 - **Jobs**: a graph of dbt tasks for one environment, like Airflow tasks: each task is one dbt command that runs after the tasks it depends on, with retries; independent tasks run in parallel. Run a job now, from CI by name, on a cron schedule in any time zone, on pull requests, on merges, or **after other jobs** (it starts once all of them have succeeded).
 - **GitHub**: pull requests into an environment's branch run in a schema of their own (`<schema>_pr_<number>`) on the exact commit, and report a check on the pull request (with the GitHub App). Merges run the deploy job. Pull requests from forks never run. Setup: [docs/infrastructure/github.md](docs/infrastructure/github.md).
-- **Runs**: each task runs in its own Docker container, in one checkout; a failed task skips only the tasks after it. The run page shows the task graph with each task's status; select a task to see only its output. `dbt deps` runs first when the project has packages.
+- **Runs**: each task runs in its own Docker container, in one checkout; a failed task skips only the tasks after it. The run page shows the task graph and the steps: each step has its status and time and opens to its own log. `dbt deps` runs first when the project has packages.
 - **Users and roles**: people sign in with email and password. **Viewers** see everything; **developers** also run, cancel and edit jobs and use the Studio; **admins** also manage connections, projects, users and the audit log. The first admin is created in the UI with a bootstrap token.
 - **API tokens**: create them in Settings for CI, Airflow and scripts. A token has at most its owner's role and can be limited to one project (it then sees and runs only that project's jobs). Only a hash is stored; revoke any time.
 - **Audit log**: every change made through the UI or API, and every sign-in, with who did it. Each run shows who started it.
@@ -122,7 +122,7 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 | Notifications | Done | Slack, webhook and email channels; per-job outcomes and channels; once per run (conditional UPDATE claim); failures logged, never fail a run. Tested against fake HTTP and SMTP servers |
 | Monitoring | Done | `/api/v1/ready` (compose health check), Prometheus text metrics; example alerts in the production guide |
 | Backups | Done | `pg_dump` + run data archive with checksums, daily systemd timer, pruning, checked restore. Round trip tested on the prod compose stack; copying off the VM is up to you |
-| Web UI | Done for milestone 10 | Sign-in, runs, run detail (task graph, log per task, results table), jobs (task editor with graph preview, job dependencies, notifications), lineage, Studio, projects, connections, users, audit log, settings (appearance, notification channels, GitHub, API tokens); command palette and shortcuts; shared loading, empty and error states; actions hidden by role; light, dark or system theme |
+| Web UI | Done for milestone 10 | Sign-in, runs, run detail (task graph, steps with their own log and time, results table), jobs (task editor with graph preview, job dependencies, notifications), lineage, Studio, projects, connections, users, audit log, settings (appearance, notification channels, GitHub, API tokens); command palette and shortcuts; shared loading, empty and error states; actions hidden by role; light, dark or system theme |
 | Code structure | Enforced in CI | Lines ≤ 120 characters, app files ≤ 300 lines, tests ≤ 400 (`scripts/check_structure.py`); ruff and prettier |
 | CI | Done | API tests on SQLite + Postgres, migrations with data, a real dbt run in Docker, web build, image builds |
 | Codespaces setup (non-prod) | Written, untested on GitHub | Runs locally in the same way (Docker + SQLite) |
@@ -159,7 +159,7 @@ FastAPI (Python) · React + TypeScript + Vite · SQLite (non-prod) / PostgreSQL 
 │       ├── src/pages/            Runs, RunDetail (+ runs/), Jobs (+ jobs/), Lineage (+ lineage/), Studio (+ studio/), Projects, Connections, Users, Audit, Settings (+ settings/), SignIn
 │       ├── src/auth.tsx          signed-in user, role checks (Can), sign-in gate
 │       ├── src/keyboard/         command palette (Ctrl/Cmd+K), shortcuts (g + key, ?), palette commands
-│       ├── src/nav.ts, theme.ts  the pages (sidebar, shortcuts, palette); light/dark/system theme
+│       ├── src/nav.ts, theme.ts  the pages (grouped menu, shortcuts, palette); light/dark/system theme
 │       ├── src/project.tsx       selected project (sidebar switcher)
 │       ├── src/components/       StatusBadge, ResultBadge, AnsiLine, DagGraph, Dialog, ErrorBoundary, loading/empty/error states
 │       ├── src/styles/           design tokens (tokens.css) and component styles

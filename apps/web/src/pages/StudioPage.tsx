@@ -1,5 +1,5 @@
 // The Studio: edit a project's files on your own branch, compile and preview models, commit and push.
-import { ArrowDownToLine, FilePlus2, GitBranch, Lock, Wand2 } from "lucide-react";
+import { FilePlus2, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { studio, type DbtOutput, type OpenWorkspace, type StudioFile } from "../api-studio";
 import { useAuth } from "../auth";
@@ -12,7 +12,10 @@ import { ChangesPanel } from "./studio/ChangesPanel";
 import { CodeEditor } from "./studio/CodeEditor";
 import { EditorBar } from "./studio/EditorBar";
 import { FileTree } from "./studio/FileTree";
+import { GitPane } from "./studio/GitPane";
 import { OutputPanel, type Action } from "./studio/OutputPanel";
+import { CommandBar, CommandOutput } from "./studio/TerminalPanel";
+import { modelOf, useTerminal } from "./studio/useTerminal";
 
 const SCRATCH = ""; // the path of the scratch query, which is not a file
 const scratchKey = (projectId: string) => `dbtui.studio.scratch.${projectId}`;
@@ -36,6 +39,8 @@ export function StudioPage() {
   const [error, setError] = useState<unknown>(null);
   const w = ws.data;
   const opened = !!w?.open;
+  const terminal = useTerminal(opened ? client : null);
+  const model = modelOf(path);
   const dirty = text !== saved;
 
   const loadFiles = useCallback(
@@ -138,62 +143,60 @@ export function StudioPage() {
     setSwitching(false);
     await ws.reload();
   };
+  const build = async (name: string) => {
+    if (dirty) await save();
+    setTab("terminal");
+    await terminal.run(`dbt build -s ${name}`);
+  };
   const pull = () => fileAction(async () => void (await client.pull()));
 
   const changes = useMemo(() => new Map((w?.status?.changes ?? []).map((c) => [c.path, c.status])), [w]);
-  if (!project) return <NoProject projects={projects} error={projectsError} />;
-  const st = w?.status;
+  if (!project)
+    return (
+      <div className="studio-top">
+        <NoProject projects={projects} error={projectsError} />
+      </div>
+    );
   const suggested = `dev/${(me.user?.email ?? "me").split("@")[0].replace(/[^A-Za-z0-9._-]/g, "-")}`;
   return (
-    <>
-      <PageHeader title="Studio">
-        {opened && (
+    <div className="studio-page">
+      <div className="studio-top">
+        {!opened && (
           <>
-            <span
-              className="chip studio-branch"
-              title={w!.protected ? "Read-only: an environment deploys from it" : undefined}
-            >
-              {w!.protected ? <Lock size={13} aria-hidden="true" /> : <GitBranch size={13} aria-hidden="true" />}
-              <span className="mono">{w!.branch}</span>
-              {st && st.ahead > 0 && <span className="muted">↑{st.ahead}</span>}
-              {st && st.behind > 0 && <span className="muted">↓{st.behind}</span>}
-            </span>
-            <button
-              className="btn btn--secondary"
-              type="button"
-              onClick={() => void pull()}
-              disabled={!st?.remote_exists}
-            >
-              <ArrowDownToLine size={14} aria-hidden="true" /> Pull
-            </button>
-            <button className="btn btn--ghost" type="button" onClick={() => setSwitching((s) => !s)}>
-              Switch branch
-            </button>
+            <PageHeader title="Studio" />
+            <p className="lead">
+              Edit <strong>{project.name}</strong> on your own branch, try models against your own schema, then commit
+              and open a pull request.
+            </p>
           </>
         )}
-      </PageHeader>
-      <p className="lead">
-        Edit <strong>{project.name}</strong> on your own branch, try models against your schema{" "}
-        <span className="mono">{w?.dev_schema}</span>, then commit and open a pull request.
-      </p>
-      <ErrorBanner error={ws.error} onRetry={ws.reload} />
-      <ErrorBanner error={error} />
-      {ws.loading && <Loading what="your working copy" />}
-      {w && (!opened || switching) && (
-        <BranchForm
-          workspace={w}
-          environments={project.environments}
-          loadBranches={client.branches}
-          suggested={suggested}
-          onOpen={openBranch}
-          onCancel={opened ? () => setSwitching(false) : undefined}
-        />
-      )}
+        <ErrorBanner error={ws.error} onRetry={ws.reload} />
+        <ErrorBanner error={error} />
+        {ws.loading && <Loading what="your working copy" />}
+        {w && (!opened || switching) && (
+          <BranchForm
+            workspace={w}
+            environments={project.environments}
+            loadBranches={client.branches}
+            suggested={suggested}
+            onOpen={openBranch}
+            onCancel={opened ? () => setSwitching(false) : undefined}
+          />
+        )}
+      </div>
       {opened && (
         <div className="studio">
-          <aside className="studio__files card">
+          <aside className="studio__files">
+            <GitPane
+              project={project.name}
+              ws={w!}
+              changeCount={changes.size}
+              onPull={() => void pull()}
+              onSwitch={() => setSwitching((s) => !s)}
+              onChanges={() => setTab("changes")}
+            />
             <div className="studio__pane-head">
-              <span className="section-title">Files</span>
+              <h2>Files</h2>
               <button
                 className="btn btn--ghost btn--icon"
                 type="button"
@@ -219,7 +222,7 @@ export function StudioPage() {
               onOpen={(p) => void open(p)}
             />
           </aside>
-          <section className="studio__main card">
+          <section className="studio__main">
             <EditorBar
               path={path}
               dirty={dirty}
@@ -228,6 +231,7 @@ export function StudioPage() {
               onDelete={() => void remove()}
               onSave={() => void save().catch(setError)}
               onRun={(what) => void runDbt(what)}
+              onBuild={model && !terminal.running ? () => void build(model) : undefined}
             />
             <CodeEditor
               path={path}
@@ -240,9 +244,7 @@ export function StudioPage() {
             <BottomPanel
               tab={tab}
               onTab={setTab}
-              ws={w!}
-              client={client}
-              path={path}
+              terminal={<CommandOutput terminal={terminal} />}
               changeCount={changes.size}
               results={<OutputPanel output={output} running={running} action={action} />}
               changes={
@@ -259,8 +261,13 @@ export function StudioPage() {
               }
             />
           </section>
+          <CommandBar
+            terminal={{ ...terminal, onKey: (e) => (e.key === "Enter" && setTab("terminal"), terminal.onKey(e)) }}
+            branch={w!.branch ?? ""}
+            schema={w!.dev_schema}
+          />
         </div>
       )}
-    </>
+    </div>
   );
 }

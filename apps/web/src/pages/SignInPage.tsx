@@ -2,7 +2,7 @@ import { LogIn, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { access } from "../api-access";
 import { ErrorBanner, Field, useLoad } from "../components/ui";
-import { PRODUCT_NAME } from "../brand";
+import { Brand } from "../components/Brand";
 
 function SignIn({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
   const [email, setEmail] = useState("");
@@ -113,7 +113,7 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => Promise<void> }) 
   return (
     <main className="signin">
       <div className="signin__card">
-        <div className="brand">{PRODUCT_NAME}</div>
+        <Brand />
         <ErrorBanner error={status.error} />
         {status.data &&
           (status.data.setup_required ? <FirstAdmin onSignedIn={onSignedIn} /> : <SignIn onSignedIn={onSignedIn} />)}

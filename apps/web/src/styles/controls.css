@@ -115,7 +115,7 @@ select,
 }
 input.mono,
 textarea.mono {
-  font-family: var(--font-heading), monospace;
+  font-family: var(--font-mono), monospace;
 }
 textarea {
   resize: vertical;

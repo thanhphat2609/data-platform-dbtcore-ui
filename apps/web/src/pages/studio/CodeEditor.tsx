@@ -20,7 +20,7 @@ const highlight = HighlightStyle.define([
 
 const theme = EditorView.theme({
   "&": { height: "100%", fontSize: "13px", backgroundColor: "var(--color-card)", color: "var(--color-foreground)" },
-  ".cm-scroller": { fontFamily: "var(--font-heading)", lineHeight: "1.55" },
+  ".cm-scroller": { fontFamily: "var(--font-mono)", lineHeight: "1.55" },
   ".cm-content": { caretColor: "var(--color-primary)" },
   ".cm-gutters": {
     backgroundColor: "var(--color-muted)",

@@ -11,10 +11,14 @@ import {
 
 export { Empty, ErrorBanner, Loading, NotFound } from "./states";
 
-export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
+/** A page's title, what stands right beside it (a status), and its actions on the right. */
+export function PageHeader({ title, beside, children }: { title: string; beside?: ReactNode; children?: ReactNode }) {
   return (
     <header className="toolbar">
-      <h1>{title}</h1>
+      <div className="toolbar__title">
+        <h1>{title}</h1>
+        {beside}
+      </div>
       <div className="toolbar__actions">{children}</div>
     </header>
   );

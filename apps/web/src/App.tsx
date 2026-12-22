@@ -1,7 +1,7 @@
-import { LogOut, Search } from "lucide-react";
 import { lazy, Suspense, useCallback, useMemo, useState } from "react";
-import { BrowserRouter, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AuthProvider, useAuth } from "./auth";
+import { Sidebar, useRail } from "./components/Sidebar";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { Loading, NotFound } from "./components/ui";
 import { AuditPage } from "./pages/AuditPage";
@@ -13,8 +13,7 @@ import { RunDetailPage } from "./pages/RunDetailPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { UsersPage } from "./pages/UsersPage";
-import { ProjectProvider, ProjectSwitcher } from "./project";
-import { PRODUCT_NAME } from "./brand";
+import { ProjectProvider } from "./project";
 import { CommandPalette } from "./keyboard/CommandPalette";
 import { ShortcutHelp } from "./keyboard/ShortcutHelp";
 import { useShortcuts } from "./keyboard/shortcuts";
@@ -23,31 +22,13 @@ import { NAV } from "./nav";
 // The Studio carries the code editor: load it only when someone opens it.
 const StudioPage = lazy(() => import("./pages/StudioPage").then((m) => ({ default: m.StudioPage })));
 
-function Who() {
-  const { me, signOut } = useAuth();
-  return (
-    <div className="who">
-      <div className="who__name" title={me.user?.email ?? me.name}>
-        {me.user?.name ?? me.name}
-      </div>
-      <div className="who__role">{me.role}</div>
-      {me.kind === "user" && (
-        <button className="btn btn--ghost who__out" type="button" onClick={() => void signOut()}>
-          <LogOut size={14} aria-hidden="true" />
-          Sign out
-        </button>
-      )}
-    </div>
-  );
-}
-
-const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl";
-
 function Shell() {
   const { can } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [palette, setPalette] = useState(false);
+  const studio = pathname === "/studio";
+  const [rail, setRail] = useRail(studio);
   const [help, setHelp] = useState(false);
   const showHelp = useCallback(() => {
     setPalette(false);
@@ -68,29 +49,9 @@ function Shell() {
   useShortcuts(handlers);
   return (
     <ProjectProvider>
-      <div className="shell">
-        <nav className="sidebar" aria-label="Main">
-          <div className="brand">{PRODUCT_NAME}</div>
-          <button className="palette-open" type="button" onClick={() => setPalette(true)}>
-            <Search size={14} aria-hidden="true" />
-            Search…
-            <kbd>{MOD} K</kbd>
-          </button>
-          <ProjectSwitcher />
-          {NAV.filter((n) => can(n.role)).map(({ to, label, Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) => `nav-item${isActive ? " nav-item--active" : ""}`}
-            >
-              <Icon size={16} aria-hidden="true" />
-              {label}
-            </NavLink>
-          ))}
-          <Who />
-        </nav>
-        <main className="main">
+      <div className={`shell${rail ? " shell--rail" : ""}`}>
+        <Sidebar rail={rail} onRail={setRail} onSearch={() => setPalette(true)} />
+        <main className={`main${studio ? " main--full" : ""}`}>
           <ErrorBoundary key={pathname}>
             <Routes>
               <Route path="/" element={<RunsPage />} />

@@ -58,7 +58,7 @@ Or add them by hand: repository **Settings → Secrets and variables → Actions
 | `DOMAIN` | variable | The DNS name people will open |
 | `PROD_SSH_PORT` | variable | Only if SSH is not on 22 |
 | `PROD_DEPLOY_ENABLED` | variable | `true` turns deploys on. Until then the workflow does nothing, so merging it is safe |
-| `DBTUI_DBT_IMAGES`, `DBTUI_MAX_CONCURRENT_RUNS`, `DBTUI_SESSION_HOURS`, `DBTUI_GITHUB_API_URL` | variable | Optional, as in `.env.example` |
+| `DBTUI_DBT_IMAGES`, `DBTUI_MAX_CONCURRENT_RUNS`, `DBTUI_SESSION_HOURS`, `DBTUI_RUN_TIMEOUT_SECONDS`, `DBTUI_STUDIO_TIMEOUT_SECONDS`, `DBTUI_RUN_PIDS_LIMIT`, `DBTUI_GITHUB_API_URL` | variable | Optional, as in `.env.example` |
 | `DBTUI_GITHUB_WEBHOOK_SECRET`, `DBTUI_GITHUB_APP_ID` | secret | Optional, for GitHub checks ([GitHub](github.md)). The App's `.pem` stays on the VM under `/var/lib/dbtui` |
 
 Every key of `infrastructure/prod/.env.example` is read from the secret or variable of the same name, so a new setting needs no change to the workflow. A sensitive name stored as a variable is refused (variables are shown in logs).

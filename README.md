@@ -6,7 +6,7 @@
 
 Not affiliated with dbt Labs. dbt and dbt Core are trademarks of dbt Labs, Inc.
 
-**Watch the demo (3½ minutes, with the earlier look):** [Strata on YouTube](https://youtu.be/YbWpdeyfV6M). It starts from an empty server and goes through a connection, a project, a live `dbt build`, lineage, a scheduled job, the Studio, a failing run, the command palette and the audit log.
+**Watch the demo (6½ minutes):** [Strata on YouTube](https://youtu.be/WEbDoFucEMw). It starts from an empty server and goes through a connection per environment, a project, the same `dbt build` in QA and in production (with the log lines that show which connection and schema each run used), lineage in both, a scheduled job, the Studio, notifications, people and the audit log.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/ui-runs-dark.png">

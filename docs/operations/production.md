@@ -150,6 +150,6 @@ The API also has settings the production stack fixes on purpose: the checkout fo
 | A run fails before dbt starts | The run's log: clone errors (repository access, **Projects → Check access**), missing dbt image |
 | `Read-only file system` in a run | A dbt package or image writing outside the project folder: fix it, or set `DBTUI_RUN_HARDENED=false` |
 | A new connection does not work | **Connections → Test connection**: dbt's own message (host, password, firewall) |
-| "Unable to find image" for MySQL or SQL Server | The image is built on the VM at deploy (`release.sh`), or by `make dbt-images`: [dbt images](../infrastructure/dbt-images.md) |
+| "Unable to find image", then "pull access denied", for MySQL or SQL Server | The image is built on the VM at deploy (`release.sh`), or by `make dbt-images`: [dbt images](../infrastructure/dbt-images.md) |
 | No notification | **Test** on the channel; the job's outcomes and channels; `docker compose logs api \| grep notifications` |
 | "Stored secrets cannot be decrypted" | `DBTUI_SECRET_KEY` differs from the one the data was saved with |

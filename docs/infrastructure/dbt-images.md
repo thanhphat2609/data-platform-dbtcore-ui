@@ -16,7 +16,8 @@ make dbt-images
 
 In production `infrastructure/prod/scripts/release.sh` builds them on every deploy (cached after the first), so
 nothing else is needed. A run (or a connection test) on a database whose image is missing fails with Docker's
-"Unable to find image", and Strata adds a line saying to run `make dbt-images`.
+"Unable to find image" and then "pull access denied", and Strata adds a line saying to run `make dbt-images`. (The
+first line alone is normal: Docker prints it before every first pull of an image, also one that works.)
 
 CI builds both images on every pull request (the `dbt-images` check), loads each adapter and runs `dbt parse` on a
 profile of the kind Strata writes, so a broken Dockerfile shows up before a deploy.

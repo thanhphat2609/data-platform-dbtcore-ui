@@ -1,0 +1,85 @@
+/* The steps of a run, each with its own log. Colors come only from tokens.css. */
+.steps__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: var(--space-lg) 0 var(--space-sm);
+}
+.steps__head .segmented {
+  align-self: center;
+}
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.step + .step {
+  border-top: 1px solid var(--color-border);
+}
+.step__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: var(--color-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.step__head:hover {
+  background: var(--color-muted);
+}
+.step__head:focus-visible {
+  outline-offset: -2px;
+}
+.step__head .badge {
+  min-width: 84px;
+}
+.step__arrow {
+  flex: none;
+  color: var(--color-muted-foreground);
+}
+.step__head[aria-expanded="true"] .step__arrow {
+  transform: rotate(90deg);
+}
+.step__title,
+.step__note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.step__title {
+  font-weight: 500;
+}
+.step__name {
+  white-space: nowrap;
+}
+.step__time {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.step__empty {
+  padding: 0 14px 12px 42px;
+}
+.log--step {
+  height: auto;
+  max-height: 420px;
+  border-radius: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .step__arrow {
+    transition: transform 0.15s;
+  }
+}
+@media (max-width: 760px) {
+  .step__head {
+    flex-wrap: wrap;
+  }
+}

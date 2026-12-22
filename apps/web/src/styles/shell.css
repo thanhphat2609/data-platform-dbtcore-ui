@@ -1,0 +1,178 @@
+/* The app shell: the grouped menu, its narrow rail, and the main area. Colors come only from tokens.css. */
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.shell--rail {
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  background: var(--color-card);
+  border-right: 1px solid var(--color-border);
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 6px 14px;
+  font:
+    600 16px var(--font-heading),
+    sans-serif;
+}
+.brand__mark {
+  flex: none;
+  color: var(--color-primary);
+}
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 14px;
+}
+.nav-group__title {
+  padding: 0 10px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-muted-foreground);
+}
+.nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--color-foreground);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nav-item svg {
+  flex: none;
+  color: var(--color-muted-foreground);
+}
+.nav-item:hover {
+  background: var(--color-muted);
+}
+.nav-item--active {
+  background: color-mix(in srgb, var(--color-primary) 11%, transparent);
+  color: var(--color-primary);
+  font-weight: 500;
+}
+.nav-item--active svg {
+  color: inherit;
+}
+.sidebar__toggle {
+  width: 100%;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.main {
+  padding: 24px 32px;
+  max-width: 1360px;
+  width: 100%;
+}
+/* The Studio uses the whole window. */
+.main--full {
+  height: 100vh;
+  max-width: none;
+  padding: 0;
+  overflow: auto;
+}
+
+/* The rail: icons only. The names stay for screen readers and as tooltips. */
+.shell--rail .nav-group {
+  margin-bottom: 0;
+  padding: 6px 0;
+  border-top: 1px solid var(--color-border);
+}
+.shell--rail :is(.nav-group__title, .project-switcher, .palette-open kbd, .who__role) {
+  display: none;
+}
+.shell--rail :is(.nav-item, .palette-open, .who__out) > span,
+.shell--rail :is(.brand > span, .who__name) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.shell--rail :is(.brand, .palette-open, .who, .who__out) {
+  position: relative;
+}
+.shell--rail .palette-open {
+  padding: 0 10px;
+  border-color: transparent;
+  background: none;
+}
+.shell--rail .who {
+  padding-inline: 0;
+}
+.shell--rail .who__out {
+  margin-top: 0;
+  padding-left: 11px;
+}
+
+@media (max-width: 760px) {
+  .shell,
+  .shell--rail {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .sidebar {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+  }
+  .sidebar .nav-group {
+    flex-direction: row;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .sidebar .palette-open {
+    width: auto;
+    margin: 0;
+  }
+  .sidebar .palette-open kbd {
+    display: none;
+  }
+  .sidebar .project-switcher {
+    flex: none;
+    padding: 0;
+  }
+  .sidebar .project-switcher label {
+    display: none;
+  }
+  .sidebar .project-switcher select {
+    width: 140px;
+  }
+  .sidebar :is(.nav-group__title, .sidebar__toggle),
+  .sidebar .brand {
+    display: none;
+  }
+  .main {
+    min-width: 0;
+    padding: 16px;
+  }
+  .main--full {
+    height: auto;
+    padding: 0;
+  }
+}

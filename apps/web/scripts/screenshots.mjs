@@ -50,7 +50,7 @@ try {
 
   const pages = [
     { name: "runs", path: "/", ready: "table" },
-    { name: "run-detail", path: `/runs/${shown.id}`, ready: "text=Finished:" },
+    { name: "run-detail", path: `/runs/${shown.id}`, ready: ".step__time" },
     { name: "jobs", path: "/jobs", ready: "table" },
     // The lineage of the shown run's environment, with one model selected (prefers one with a failing test).
     { name: "lineage", path: `/lineage?env=${shown.environment_id}`, ready: ".dag__node", lineage: true },
@@ -132,8 +132,7 @@ try {
 
 /** Build the opened model from the Studio terminal and wait for dbt to finish. */
 async function showTerminal(page) {
-  await page.getByRole("button", { name: "Terminal", exact: true }).click();
-  await page.getByRole("button", { name: "Build this model" }).click();
+  await page.getByRole("button", { name: "Build", exact: true }).click();
   await page.locator(".terminal__status .badge--running").waitFor({ timeout: 15000 });
   await page.locator(".terminal__status .badge--running").waitFor({ state: "detached", timeout: 180000 });
 }
@@ -148,13 +147,14 @@ async function showStudio(page, run) {
     await page.getByRole("button", { name: "Create branch" }).click();
   }
   await page.getByRole("tree", { name: "Files" }).waitFor({ timeout: 60000 });
-  // The first SQL model under models/ (folders open on the way).
+  // The first SQL model under models/, which is open already (its folders open on the way).
+  const models = page.locator('.tree__row:has(.tree__name:text-is("models")) + ul');
   for (let i = 0; i < 4 && !(await page.locator(".tree__row", { hasText: /\.sql$/ }).count()); i++)
-    await page.locator('[role="treeitem"][aria-expanded="false"] > .tree__row').first().click();
+    await models.locator('[role="treeitem"][aria-expanded="false"] > .tree__row').first().click();
   await page
     .locator(".tree__row", { hasText: /\.sql$/ })
     .first()
     .click();
-  await page.getByRole("button", { name: "Preview" }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
   await page.locator(".studio-output__table, .studio-output__errors").first().waitFor({ timeout: 120000 });
 }

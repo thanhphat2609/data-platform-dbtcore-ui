@@ -39,10 +39,10 @@ The first run pulls the dbt image, so it takes a minute or two.
 
 Open port 5173 and sign in as **admin@example.com**. Press **Ctrl+K** (⌘K on a Mac) at any time to jump to a page, run or edit a job, or open a recent run; **?** lists every shortcut, and `g` then a key goes to a page (`g j` for Jobs).
 
-1. **Runs.** `load-seeds` and then `transform` (trigger *Upstream job*). Open `transform`: the task graph, each task's status and duration, the live log, and the model and test results.
+1. **Runs.** `load-seeds` and then `transform` (trigger *Upstream job*). Open `transform`: the task graph, then the steps: each shows its status and time and opens to its own log. **Full log** has every line. **Results** lists the models and tests.
 2. **Jobs.** Open `transform`: tasks with dependencies, retries and parallelism, *Run after jobs* `load-seeds`, and the **Notifications** section. **Run now** starts it; `load-seeds` shows its schedule and next run.
 3. **Lineage.** The models, seeds and tests of `jaffle-mini / prod` from the last run's artifacts. Click a model for its SQL, columns, tests and latest results.
-4. **Studio.** Create a branch from the current one, environment `qa`, schema `dbt_ana`. Open a model, **Preview** (Ctrl+Enter), edit, Ctrl+S, see **Changes**. In the **Terminal** tab: `dbt build`, then `dbt test -s stg_orders`.
+4. **Studio.** Create a branch from the current one, environment `qa`, schema `dbt_ana`. In the command line at the bottom type `dbt build`, then open a model and **Preview** it (Ctrl+Enter). Edit, Ctrl+S, and **Commit 1 change** (top left) shows the diff.
 5. **Settings → Notifications.** **Test** on `data-alerts` shows the error a broken channel gives. Point a channel at a receiver you control (a Slack incoming webhook, or a request bin) and **Test** again.
 6. **Users** and **Audit log.** The three people and their roles; every change `make demo` made, by whom.
 7. **Settings → Appearance.** Light, dark or follow the system.

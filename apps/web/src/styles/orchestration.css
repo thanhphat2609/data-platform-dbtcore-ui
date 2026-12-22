@@ -62,7 +62,7 @@ button.dag__node:hover,
 }
 .dag__label {
   overflow: hidden;
-  font-family: var(--font-heading);
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
@@ -71,7 +71,7 @@ button.dag__node:hover,
 .dag__detail {
   overflow: hidden;
   color: var(--color-muted-foreground);
-  font-family: var(--font-heading);
+  font-family: var(--font-mono);
   font-size: 12px;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -145,7 +145,7 @@ button.dag__node:hover,
   background: var(--color-muted);
   border-radius: 999px;
   font:
-    500 12px var(--font-heading),
+    500 12px var(--font-mono),
     monospace;
   cursor: pointer;
 }
@@ -160,9 +160,4 @@ button.dag__node:hover,
   .task-row {
     grid-template-columns: 1fr;
   }
-}
-.log-toolbar__info {
-  display: inline-flex;
-  gap: var(--space-sm);
-  align-items: center;
 }

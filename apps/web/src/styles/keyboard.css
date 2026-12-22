@@ -9,7 +9,7 @@ kbd {
   background: var(--color-muted);
   color: var(--color-muted-foreground);
   font:
-    500 11px var(--font-heading),
+    500 11px var(--font-mono),
     monospace;
   text-align: center;
 }
